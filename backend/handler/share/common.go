@@ -65,7 +65,9 @@ func NewShareCommonHandler(
 				return next(c)
 			}
 		},
-		echoMiddleware.BodyLimit("10M"),
+		// 10 MiB 图片加上 1 MiB multipart 字段与头部余量，与 FileUpload 的
+		// MaxBytesReader 上限保持一致
+		echoMiddleware.BodyLimit("11M"),
 	)
 	proShare.POST("/upload", h.ProFileUpload, h.ShareAuthMiddleware.Authorize)
 	return h
@@ -87,6 +89,15 @@ func NewShareCommonHandler(
 func (h *ShareCommonHandler) FileUpload(c echo.Context) error {
 	ctx := c.Request().Context()
 
+	// 在 multipart 解析之前限制请求体大小，chunked 请求同样生效；
+	// 1 MiB 余量供 multipart 字段与头部使用
+	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, usecase.MaxUploadImageSize+(1<<20))
+	defer func() {
+		if c.Request().MultipartForm != nil {
+			_ = c.Request().MultipartForm.RemoveAll()
+		}
+	}()
+
 	var req v1.ShareFileUploadReq
 	if err := c.Bind(&req); err != nil {
 		return h.NewResponseWithError(c, "invalid request parameters", err)
@@ -107,6 +118,10 @@ func (h *ShareCommonHandler) FileUpload(c echo.Context) error {
 		return h.NewResponseWithError(c, "failed to get file", err)
 	}
 
+	if file.Size > usecase.MaxUploadImageSize {
+		return h.NewResponseWithError(c, "图片大小不能超过 10 MiB", nil)
+	}
+
 	if !utils.IsImageFile(file.Filename) {
 		return h.NewResponseWithError(c, "只支持图片文件上传", fmt.Errorf("unsupported file type: %s", file.Filename))
 	}
@@ -116,7 +131,7 @@ func (h *ShareCommonHandler) FileUpload(c echo.Context) error {
 		return h.NewResponseWithError(c, "failed to validate captcha token", nil)
 	}
 
-	key, err := h.fileUsecase.UploadFile(ctx, req.KbId, file)
+	key, err := h.fileUsecase.UploadImageFile(ctx, req.KbId, file)
 	if err != nil {
 		return h.NewResponseWithError(c, "upload failed", err)
 	}
@@ -139,6 +154,15 @@ func (h *ShareCommonHandler) FileUpload(c echo.Context) error {
 //	@Success		200		{object}	domain.Response{data=v1.FileUploadResp}
 //	@Router			/share/pro/v1/file/upload [post]
 func (h *ShareCommonHandler) ProFileUpload(c echo.Context) error {
+	// 在 multipart 解析之前限制请求体大小，chunked 请求同样生效；
+	// 1 MiB 余量供 multipart 字段与头部使用
+	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, usecase.MaxUploadImageSize+(1<<20))
+	defer func() {
+		if c.Request().MultipartForm != nil {
+			_ = c.Request().MultipartForm.RemoveAll()
+		}
+	}()
+
 	kbID := c.Request().Header.Get("X-KB-ID")
 	if kbID == "" {
 		return h.NewResponseWithError(c, "kb_id is required", nil)
@@ -149,11 +173,15 @@ func (h *ShareCommonHandler) ProFileUpload(c echo.Context) error {
 		return h.NewResponseWithError(c, "failed to get file", err)
 	}
 
+	if file.Size > usecase.MaxUploadImageSize {
+		return h.NewResponseWithError(c, "图片大小不能超过 10 MiB", nil)
+	}
+
 	if !utils.IsImageFile(file.Filename) {
 		return h.NewResponseWithError(c, "只支持图片文件上传", fmt.Errorf("unsupported file type: %s", file.Filename))
 	}
 
-	key, err := h.fileUsecase.UploadFile(c.Request().Context(), kbID, file)
+	key, err := h.fileUsecase.UploadImageFile(c.Request().Context(), kbID, file)
 	if err != nil {
 		return h.NewResponseWithError(c, "upload failed", err)
 	}

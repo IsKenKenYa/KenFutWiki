@@ -42,6 +42,9 @@ const approvedIPDialAttemptTimeout = 3 * time.Second
 
 const remoteDownloadTimeout = 2 * time.Minute
 
+// MaxUploadImageSize 与前台评论、问答图片的大小限制保持一致
+const MaxUploadImageSize int64 = 10 * 1024 * 1024
+
 func NewFileUsecase(logger *log.Logger, s3Client *s3.ClientHolder, config *config.Config, systemSettingRepo *pg.SystemSettingRepo) *FileUsecase {
 	return &FileUsecase{
 		s3Client:          s3Client,
@@ -75,6 +78,18 @@ func (u *FileUsecase) UploadBytesGetUrl(ctx context.Context, kbID, filename stri
 }
 
 func (u *FileUsecase) UploadFile(ctx context.Context, kbID string, file *multipart.FileHeader) (string, error) {
+	return u.uploadFile(ctx, kbID, file, false)
+}
+
+// UploadImageFile 校验图片真实内容，按嗅探结果存储对象类型，大小上限 10 MiB
+func (u *FileUsecase) UploadImageFile(ctx context.Context, kbID string, file *multipart.FileHeader) (string, error) {
+	if file.Size > MaxUploadImageSize {
+		return "", fmt.Errorf("image size exceeds 10 MiB limit")
+	}
+	return u.uploadFile(ctx, kbID, file, true)
+}
+
+func (u *FileUsecase) uploadFile(ctx context.Context, kbID string, file *multipart.FileHeader, imageOnly bool) (string, error) {
 	src, err := file.Open()
 	if err != nil {
 		return "", fmt.Errorf("failed to open file: %w", err)
@@ -82,35 +97,46 @@ func (u *FileUsecase) UploadFile(ctx context.Context, kbID string, file *multipa
 	defer src.Close()
 
 	ext := strings.ToLower(filepath.Ext(file.Filename))
-
-	// Check denied extensions
-	if err := u.checkDeniedExtension(ctx, ext); err != nil {
-		return "", err
+	originalExt := ext
+	if imageOnly && !utils.IsImageFile(file.Filename) {
+		return "", fmt.Errorf("unsupported image extension: %s", ext)
 	}
-
-	filename := fmt.Sprintf("%s/%s%s", kbID, uuid.New().String(), ext)
 
 	size := file.Size
 
 	body := io.Reader(src)
+	// 对象类型由服务器依据扩展名推导，不信任客户端提交的 Content-Type
 	contentType := mime.TypeByExtension(ext)
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
 	// 内容嗅探仅作用于图片后缀：HTML 伪装 .jpg 的匿名攻击链（上游 #1845）
 	// 经 share 端 IsImageFile 白名单进入，嗅探可全部拦截；非图片后缀是
-	// 文档导入的正常路径（pdf/docx/zip 等），保持黑名单行为
-	if utils.IsSupportedImageExt(ext) {
+	// 文档导入的正常路径（pdf/docx/zip 等），保持黑名单行为。
+	// imageOnly 时不问后缀一律嗅探，按真实内容改写扩展名与对象类型
+	if imageOnly || utils.IsSupportedImageExt(ext) {
 		head := make([]byte, 512)
 		n, err := src.Read(head)
 		if err != nil && err != io.EOF {
 			return "", fmt.Errorf("failed to read file head: %w", err)
 		}
-		if utils.SniffImageContentType(head[:n]) == "" {
+		sniffed := utils.SniffImageContentType(head[:n])
+		if sniffed == "" {
 			return "", fmt.Errorf("file content is not a supported image: %s", file.Filename)
+		}
+		if imageOnly {
+			contentType = sniffed
+			ext = uploadImageExtension(sniffed)
 		}
 		body = io.MultiReader(bytes.NewReader(head[:n]), src)
 	}
+
+	// imageOnly 时改写后的扩展名也要经过黑名单校验
+	if err := u.checkDeniedExtension(ctx, originalExt, ext); err != nil {
+		return "", err
+	}
+
+	filename := fmt.Sprintf("%s/%s%s", kbID, uuid.New().String(), ext)
 
 	resp, err := u.s3Client.PutObject(
 		ctx,
@@ -129,6 +155,19 @@ func (u *FileUsecase) UploadFile(ctx context.Context, kbID string, file *multipa
 	}
 
 	return resp.Key, nil
+}
+
+func uploadImageExtension(contentType string) string {
+	switch contentType {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ""
+	}
 }
 
 func (u *FileUsecase) UploadFileFromBytes(ctx context.Context, kbID string, filename string, fileBytes []byte) (string, error) {
@@ -402,13 +441,7 @@ func dialApprovedIPs(ips []net.IP) func(context.Context, string, string) (net.Co
 }
 
 // checkDeniedExtension checks if the file extension is in the denied list
-func (u *FileUsecase) checkDeniedExtension(ctx context.Context, ext string) error {
-	// Remove leading dot from extension
-	ext = strings.TrimPrefix(ext, ".")
-	if ext == "" {
-		return nil
-	}
-
+func (u *FileUsecase) checkDeniedExtension(ctx context.Context, extensions ...string) error {
 	// Get denied extensions from system settings
 	setting, err := u.systemSettingRepo.GetSystemSetting(ctx, consts.SystemSettingUpload)
 	if err != nil {
@@ -426,9 +459,15 @@ func (u *FileUsecase) checkDeniedExtension(ctx context.Context, ext string) erro
 	}
 
 	// Check if extension is denied
-	for _, deniedExt := range deniedSetting.DeniedExtensions {
-		if strings.EqualFold(ext, deniedExt) {
-			return fmt.Errorf("file extension '.%s' is not allowed for upload", ext)
+	for _, extension := range extensions {
+		ext := strings.TrimPrefix(extension, ".")
+		if ext == "" {
+			continue
+		}
+		for _, deniedExt := range deniedSetting.DeniedExtensions {
+			if strings.EqualFold(ext, deniedExt) {
+				return fmt.Errorf("file extension '.%s' is not allowed for upload", ext)
+			}
 		}
 	}
 
