@@ -1,5 +1,6 @@
 import { ContentMetadataButton } from '@/features/kenfut/ContentMetadataEditor';
 import EditorPageLink from '@/features/kenfut/EditorPageLink';
+import EditorVideoInsert from '@/features/kenfut/EditorVideoInsert';
 import { uploadFile } from '@/api';
 import Emoji from '@/components/Emoji';
 import { BUSINESS_VERSION_PERMISSION } from '@/constant/version';
@@ -774,11 +775,17 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
                 onSaved={() => updateDetail({ status: 1 })}
               />
               {isMarkdown && (
-                <EditorPageLink
-                  editor={editorRef.editor}
-                  markdownRef={markdownEditorRef}
-                  markdownValue={nodeDetail?.content || ''}
-                />
+                <>
+                  <EditorPageLink
+                    editor={editorRef.editor}
+                    markdownRef={markdownEditorRef}
+                    markdownValue={nodeDetail?.content || ''}
+                  />
+                  <EditorVideoInsert
+                    editor={editorRef.editor}
+                    markdownRef={markdownEditorRef}
+                  />
+                </>
               )}
             </Stack>
           }

@@ -6,6 +6,7 @@ import {
 import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import EditorPageLink from '@/features/kenfut/EditorPageLink';
+import EditorVideoInsert from '@/features/kenfut/EditorVideoInsert';
 
 interface ToolbarProps {
   editorRef: UseTiptapReturn;
@@ -29,6 +30,7 @@ const Toolbar = ({ editorRef, handleAiGenerate }: ToolbarProps) => {
       }}
     >
       <EditorPageLink editor={editorRef.editor} />
+      <EditorVideoInsert editor={editorRef.editor} />
       <EditorToolbar
         editor={editorRef.editor}
         menuInToolbarMore={[

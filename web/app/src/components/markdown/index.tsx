@@ -1,5 +1,8 @@
+import { useBasePath } from '@/hooks';
 import { useStore } from '@/provider';
+import { isAllowedVideoIframeSrc } from '@/features/kenfut/videoEmbed';
 import { addOpacityToColor, copyText } from '@/utils';
+import { getImagePath } from '@/utils/getImagePath';
 import { Box, Dialog, IconButton, useTheme } from '@mui/material';
 import 'katex/dist/katex.min.css';
 import React, { useState } from 'react';
@@ -22,6 +25,7 @@ interface MarkDownProps {
 
 const MarkDown = ({ loading = false, content }: MarkDownProps) => {
   const theme = useTheme();
+  const basePath = useBasePath();
   const { themeMode = 'light' } = useStore();
   const [showThink, setShowThink] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -111,11 +115,38 @@ const MarkDown = ({ loading = false, content }: MarkDownProps) => {
           [
             rehypeSanitize,
             {
+              ...defaultSchema,
               tagNames: [
                 ...(defaultSchema.tagNames! as string[]),
                 'think',
                 'error',
+                'video',
+                'source',
+                'iframe',
               ],
+              attributes: {
+                ...defaultSchema.attributes,
+                video: [
+                  'src',
+                  'poster',
+                  'controls',
+                  'playsInline',
+                  'playsinline',
+                  'preload',
+                  'width',
+                  'height',
+                ],
+                source: ['src', 'type'],
+                iframe: [
+                  'src',
+                  'title',
+                  'width',
+                  'height',
+                  'allow',
+                  'allowFullScreen',
+                  'allowfullscreen',
+                ],
+              },
             },
           ],
           rehypeKatex,
@@ -188,6 +219,73 @@ const MarkDown = ({ loading = false, content }: MarkDownProps) => {
               {children}
             </a>
           ),
+          video: (props: React.VideoHTMLAttributes<HTMLVideoElement>) => {
+            const { src, poster, style, children, ...rest } = props;
+            const resolvedSrc =
+              typeof src === 'string' ? getImagePath(src, basePath) : src;
+            const resolvedPoster =
+              typeof poster === 'string'
+                ? getImagePath(poster, basePath)
+                : poster;
+            return (
+              <video
+                {...rest}
+                src={resolvedSrc}
+                poster={resolvedPoster}
+                controls
+                playsInline
+                preload={rest.preload || 'metadata'}
+                style={{
+                  width: '100%',
+                  maxWidth: '100%',
+                  borderRadius: '10px',
+                  margin: '16px 0',
+                  display: 'block',
+                  backgroundColor: '#000',
+                  ...style,
+                }}
+              >
+                {children}
+              </video>
+            );
+          },
+          iframe: (props: React.IframeHTMLAttributes<HTMLIFrameElement>) => {
+            const { src = '', title, ...rest } = props;
+            if (!isAllowedVideoIframeSrc(src)) {
+              return null;
+            }
+            return (
+              <Box
+                sx={{
+                  position: 'relative',
+                  width: '100%',
+                  aspectRatio: '16 / 9',
+                  my: 2,
+                  borderRadius: '10px',
+                  overflow: 'hidden',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  bgcolor: '#000',
+                }}
+              >
+                <iframe
+                  {...rest}
+                  src={src}
+                  title={title || 'embedded-video'}
+                  loading='lazy'
+                  allowFullScreen
+                  referrerPolicy='strict-origin-when-cross-origin'
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    border: 0,
+                  }}
+                />
+              </Box>
+            );
+          },
           img: (props: React.ImgHTMLAttributes<HTMLImageElement>) => {
             const { style, alt, src, width, height, ...rest } = props;
             const handleClick = () => {

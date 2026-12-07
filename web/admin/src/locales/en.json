@@ -1469,6 +1469,18 @@
       "ctaLabelRequired": "Enter CTA button text",
       "saved": "Content attributes saved. Publish the document to make them live."
     },
+    "video": {
+      "button": "Insert video",
+      "dialogTitle": "Insert video",
+      "urlLabel": "Video URL",
+      "urlPlaceholder": "Enter MP4/WebM URL or Bilibili, YouTube, Vimeo link",
+      "uploadButton": "Upload local video file",
+      "uploading": "Uploading video...",
+      "insert": "Insert",
+      "uploaded": "Video uploaded and inserted",
+      "uploadFailed": "Video upload failed. Check the file format and size and try again.",
+      "invalidUrl": "Enter a valid video file URL or Bilibili, YouTube, Vimeo link"
+    },
     "picker": {
       "title": "Link to page",
       "searchPlaceholder": "Search pages",

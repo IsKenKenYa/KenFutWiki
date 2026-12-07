@@ -258,6 +258,23 @@ const DocContent = ({
         sx={{
           mt: 6,
           '.tiptap.ProseMirror': {
+            video: {
+              width: '100%',
+              maxWidth: '100%',
+              borderRadius: '10px',
+              display: 'block',
+              margin: '16px 0',
+              backgroundColor: '#000',
+            },
+            iframe: {
+              width: '100%',
+              maxWidth: '100%',
+              aspectRatio: '16 / 9',
+              borderRadius: '10px',
+              border: 0,
+              display: 'block',
+              margin: '16px 0',
+            },
             '.tableWrapper': {
               width:
                 docWidth === 'full'

@@ -1469,6 +1469,18 @@
       "ctaLabelRequired": "请填写 CTA 按钮文字",
       "saved": "内容属性已保存，请发布文档后对外生效"
     },
+    "video": {
+      "button": "插入视频",
+      "dialogTitle": "插入视频",
+      "urlLabel": "视频地址",
+      "urlPlaceholder": "输入 MP4/WebM 直链或 Bilibili、YouTube、Vimeo 链接",
+      "uploadButton": "上传本地视频文件",
+      "uploading": "视频上传中...",
+      "insert": "插入",
+      "uploaded": "视频已上传并插入正文",
+      "uploadFailed": "视频上传失败，请检查文件大小与格式后重试",
+      "invalidUrl": "请输入有效的视频直链或 Bilibili、YouTube、Vimeo 视频链接"
+    },
     "picker": {
       "title": "链接到页面",
       "searchPlaceholder": "搜索页面",
