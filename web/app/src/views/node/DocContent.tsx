@@ -23,7 +23,10 @@ import DocMetaInfo from './components/DocMetaInfo';
 import CommentSection from './components/CommentSection';
 import ContentEngagement from '@/features/kenfut/ContentEngagement';
 import ContentBreadcrumbs from '@/features/kenfut/ContentBreadcrumbs';
-import { resolveSiteStyle } from '@/features/kenfut/themeStyle';
+import {
+  resolveArticleDetailStyle,
+  resolveSiteStyle,
+} from '@/features/kenfut/themeStyle';
 import { getImagePath } from '@/utils/getImagePath';
 import type { PageTarget, PublishedContent } from '@/features/kenfut/types';
 
@@ -56,15 +59,27 @@ const DocContent = ({
   const docId = info?.id || '';
   const [commentList, setCommentList] = useState<any[]>(propsCommentList ?? []);
   const appDetail = kbDetail?.settings;
-  const { blogDetailStyle, docStyle, contentDistinction } = resolveSiteStyle(
-    appDetail?.theme_and_style,
+  const {
+    blogDetailStyle: siteBlogDetailStyle,
+    docStyle,
+    contentDistinction,
+  } = resolveSiteStyle(appDetail?.theme_and_style);
+  const blogDetailStyle = resolveArticleDetailStyle(
+    publishedContent?.article_style,
+    siteBlogDetailStyle,
   );
+  const isMagazineSplit =
+    articleLayout &&
+    blogDetailStyle === 'magazine' &&
+    !!publishedContent?.cover_url;
   const articleMaxWidth =
-    blogDetailStyle === 'hero'
+    blogDetailStyle === 'hero' || blogDetailStyle === 'magazine'
       ? 960
-      : blogDetailStyle === 'with_toc'
-        ? 780
-        : 820;
+      : blogDetailStyle === 'narrow'
+        ? 680
+        : blogDetailStyle === 'with_toc'
+          ? 780
+          : 820;
   const {
     control,
     handleSubmit,
@@ -204,32 +219,75 @@ const DocContent = ({
           article={articleLayout}
         />
       )}
-      <DocMetaInfo
-        info={info}
-        characterCount={characterCount}
-        readingMinutes={readingMinutes}
-        publication={publishedContent}
-        showPV={kbDetail?.settings?.stats_setting?.pv_enable === true}
-        kbDetailCopySetting={kbDetail?.settings?.copy_setting}
-        onCopyDocMd={onCopyDocMd}
-        articleLayout={articleLayout}
-        docStyle={docStyle}
-        contentDistinction={contentDistinction}
-      />
-
-      {publishedContent?.cover_url && (
+      {isMagazineSplit ? (
         <Box
-          component='img'
-          src={getImagePath(publishedContent.cover_url, basePath)}
-          alt=''
           sx={{
-            width: '100%',
-            maxHeight: articleLayout && blogDetailStyle === 'hero' ? 540 : 440,
-            objectFit: 'cover',
-            borderRadius: articleLayout && blogDetailStyle === 'hero' ? 3 : 2,
-            mb: 4,
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: '1fr 1.1fr' },
+            gap: { xs: 3, md: 5 },
+            alignItems: 'center',
+            mb: 5,
           }}
-        />
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <DocMetaInfo
+              info={info}
+              characterCount={characterCount}
+              readingMinutes={readingMinutes}
+              publication={publishedContent}
+              showPV={kbDetail?.settings?.stats_setting?.pv_enable === true}
+              kbDetailCopySetting={kbDetail?.settings?.copy_setting}
+              onCopyDocMd={onCopyDocMd}
+              articleLayout={articleLayout}
+              docStyle={docStyle}
+              contentDistinction={contentDistinction}
+            />
+          </Box>
+          <Box
+            component='img'
+            src={getImagePath(publishedContent!.cover_url, basePath)}
+            alt=''
+            sx={{
+              width: '100%',
+              maxHeight: 380,
+              objectFit: 'cover',
+              borderRadius: 3,
+              display: 'block',
+            }}
+          />
+        </Box>
+      ) : (
+        <>
+          <DocMetaInfo
+            info={info}
+            characterCount={characterCount}
+            readingMinutes={readingMinutes}
+            publication={publishedContent}
+            showPV={kbDetail?.settings?.stats_setting?.pv_enable === true}
+            kbDetailCopySetting={kbDetail?.settings?.copy_setting}
+            onCopyDocMd={onCopyDocMd}
+            articleLayout={articleLayout}
+            docStyle={docStyle}
+            contentDistinction={contentDistinction}
+          />
+
+          {publishedContent?.cover_url && (
+            <Box
+              component='img'
+              src={getImagePath(publishedContent.cover_url, basePath)}
+              alt=''
+              sx={{
+                width: '100%',
+                maxHeight:
+                  articleLayout && blogDetailStyle === 'hero' ? 540 : 440,
+                objectFit: 'cover',
+                borderRadius:
+                  articleLayout && blogDetailStyle === 'hero' ? 3 : 2,
+                mb: 4,
+              }}
+            />
+          )}
+        </>
       )}
 
       {info?.meta?.summary && (
@@ -257,6 +315,15 @@ const DocContent = ({
         className='editor-container'
         sx={{
           mt: 6,
+          ...(articleLayout &&
+            blogDetailStyle === 'narrow' && {
+              fontSize: 16.5,
+              lineHeight: 1.9,
+            }),
+          ...(isMagazineSplit && {
+            maxWidth: 780,
+            mx: 'auto',
+          }),
           '.tiptap.ProseMirror': {
             video: {
               width: '100%',

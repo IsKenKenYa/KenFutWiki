@@ -11008,6 +11008,9 @@ const docTemplate = `{
         "domain.KenFutContentItem": {
             "type": "object",
             "properties": {
+                "article_style": {
+                    "type": "string"
+                },
                 "author_avatar": {
                     "type": "string"
                 },
@@ -11135,6 +11138,9 @@ const docTemplate = `{
         "domain.KenFutContentMetadata": {
             "type": "object",
             "properties": {
+                "article_style": {
+                    "type": "string"
+                },
                 "author_avatar": {
                     "type": "string"
                 },

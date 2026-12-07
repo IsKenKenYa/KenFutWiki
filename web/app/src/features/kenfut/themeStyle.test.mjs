@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { resolveSiteStyle } from './themeStyle.ts';
+import { resolveArticleDetailStyle, resolveSiteStyle } from './themeStyle.ts';
 
 test('resolveSiteStyle returns defaults when unset', () => {
   assert.deepEqual(resolveSiteStyle(undefined), {
@@ -64,4 +64,12 @@ test('resolveSiteStyle ignores unrecognized values', () => {
       contentDistinction: 'balanced',
     },
   );
+});
+
+test('resolveArticleDetailStyle lets per-article style override site default', () => {
+  assert.equal(resolveArticleDetailStyle('', 'hero'), 'hero');
+  assert.equal(resolveArticleDetailStyle(undefined, 'with_toc'), 'with_toc');
+  assert.equal(resolveArticleDetailStyle('magazine', 'clean'), 'magazine');
+  assert.equal(resolveArticleDetailStyle('narrow', 'hero'), 'narrow');
+  assert.equal(resolveArticleDetailStyle('unknown', 'editorial'), 'editorial');
 });

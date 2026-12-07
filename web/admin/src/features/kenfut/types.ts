@@ -16,6 +16,14 @@ export type CTA = {
   new_tab: boolean;
 };
 
+export type ArticleStyle =
+  | ''
+  | 'clean'
+  | 'with_toc'
+  | 'hero'
+  | 'magazine'
+  | 'narrow';
+
 export type ContentMetadata = {
   node_id: string;
   channel: 'docs' | 'article' | 'both';
@@ -30,6 +38,7 @@ export type ContentMetadata = {
   featured_order: number;
   related_node_ids: string[];
   ctas: CTA[];
+  article_style?: ArticleStyle;
 };
 
 export type ProductPage = {

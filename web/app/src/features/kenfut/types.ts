@@ -51,6 +51,7 @@ export type PublishedContent = {
   featured_order: number;
   related_node_ids: string[];
   ctas: ContentCTA[];
+  article_style?: 'clean' | 'with_toc' | 'hero' | 'magazine' | 'narrow' | '';
   url: string;
   canonical_url: string;
   pv: number;

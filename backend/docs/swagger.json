@@ -11001,6 +11001,9 @@
         "domain.KenFutContentItem": {
             "type": "object",
             "properties": {
+                "article_style": {
+                    "type": "string"
+                },
                 "author_avatar": {
                     "type": "string"
                 },
@@ -11128,6 +11131,9 @@
         "domain.KenFutContentMetadata": {
             "type": "object",
             "properties": {
+                "article_style": {
+                    "type": "string"
+                },
                 "author_avatar": {
                     "type": "string"
                 },

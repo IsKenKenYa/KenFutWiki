@@ -25,7 +25,11 @@ func TestThemeAndStyleValidate(t *testing.T) {
 			ContentDistinction: "strong",
 		},
 		{
-			BlogListStyle: "masonry",
+			BlogListStyle:   "masonry",
+			BlogDetailStyle: "magazine",
+		},
+		{
+			BlogDetailStyle: "narrow",
 		},
 	}
 

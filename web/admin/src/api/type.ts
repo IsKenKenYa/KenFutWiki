@@ -334,7 +334,12 @@ export type CustomCodeSetting = {
 };
 
 export type BlogListStyle = 'cards' | 'editorial' | 'list' | 'masonry';
-export type BlogDetailStyle = 'clean' | 'with_toc' | 'hero';
+export type BlogDetailStyle =
+  | 'clean'
+  | 'with_toc'
+  | 'hero'
+  | 'magazine'
+  | 'narrow';
 export type DocStyle = 'classic' | 'modern';
 export type ContentDistinction = 'strong' | 'balanced' | 'unified';
 

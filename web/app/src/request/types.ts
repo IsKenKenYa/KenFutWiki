@@ -1182,6 +1182,7 @@ export interface DomainKenFutCTA {
 }
 
 export interface DomainKenFutContentItem {
+  article_style?: string;
   author_avatar?: string;
   author_name?: string;
   canonical_url?: string;
@@ -1221,6 +1222,7 @@ export interface DomainKenFutContentListResp {
 }
 
 export interface DomainKenFutContentMetadata {
+  article_style?: string;
   author_avatar?: string;
   author_name?: string;
   category?: string;

@@ -17,7 +17,10 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import DocAnchor from './DocAnchor';
 import DocContent from './DocContent';
-import { resolveSiteStyle } from '@/features/kenfut/themeStyle';
+import {
+  resolveArticleDetailStyle,
+  resolveSiteStyle,
+} from '@/features/kenfut/themeStyle';
 import type { PageTarget, PublishedContent } from '@/features/kenfut/types';
 
 const Doc = ({
@@ -69,12 +72,24 @@ const Doc = ({
     return kbDetail?.settings?.theme_and_style?.doc_width || 'full';
   }, [articleLayout, kbDetail]);
 
-  const { blogDetailStyle, docStyle, contentDistinction } = useMemo(
+  const {
+    blogDetailStyle: siteBlogDetailStyle,
+    docStyle,
+    contentDistinction,
+  } = useMemo(
     () => resolveSiteStyle(kbDetail?.settings?.theme_and_style),
     [kbDetail?.settings?.theme_and_style],
   );
+  const effectiveBlogDetailStyle = useMemo(
+    () =>
+      resolveArticleDetailStyle(
+        publishedContent?.article_style,
+        siteBlogDetailStyle,
+      ),
+    [publishedContent?.article_style, siteBlogDetailStyle],
+  );
   const showArticleToc =
-    articleLayout && !mobile && blogDetailStyle === 'with_toc';
+    articleLayout && !mobile && effectiveBlogDetailStyle === 'with_toc';
   const modernAnchor =
     docStyle === 'modern' || contentDistinction === 'unified';
 

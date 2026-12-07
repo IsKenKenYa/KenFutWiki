@@ -1,4 +1,11 @@
-import { ThemeAndStyleSetting, ThemeMode } from '@/api/type';
+import {
+  BlogDetailStyle,
+  BlogListStyle,
+  ContentDistinction,
+  DocStyle,
+  ThemeAndStyleSetting,
+  ThemeMode,
+} from '@/api/type';
 import doc_width_full from '@/assets/images/full.png';
 import doc_width_normal from '@/assets/images/normal.png';
 import doc_width_wide from '@/assets/images/wide.png';
@@ -18,6 +25,14 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Controller, useForm } from 'react-hook-form';
 import { FormItem, SettingCardItem } from './Common';
+import {
+  BlogDetailWireframe,
+  BlogListWireframe,
+  DistinctionWireframe,
+  DocStyleWireframe,
+  LiveStylePreview,
+  StyleOptionGrid,
+} from './StylePresetCards';
 
 interface CardStyleProps {
   id: string;
@@ -29,12 +44,10 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
   const { t } = useTranslation();
   const [isEdit, setIsEdit] = useState(false);
   const { kb_id } = useAppSelector(state => state.config);
-  const { control, handleSubmit, setValue } = useForm<
+  const { control, handleSubmit, setValue, watch } = useForm<
     ThemeMode & ThemeAndStyleSetting
   >({
     defaultValues: {
-      // theme_mode: 'light',
-      // bg_image: '',
       doc_width: 'full',
       blog_list_style: 'cards',
       blog_detail_style: 'clean',
@@ -43,6 +56,13 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
     },
   });
 
+  const blogListStyle = (watch('blog_list_style') || 'cards') as BlogListStyle;
+  const blogDetailStyle = (watch('blog_detail_style') ||
+    'clean') as BlogDetailStyle;
+  const docStyle = (watch('doc_style') || 'classic') as DocStyle;
+  const contentDistinction = (watch('content_distinction') ||
+    'balanced') as ContentDistinction;
+
   const onSubmit = (value: ThemeMode & ThemeAndStyleSetting) => {
     putApiV1App(
       { id },
@@ -50,7 +70,6 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
         kb_id,
         settings: {
           ...data.settings,
-          // theme_mode: value.theme_mode,
           theme_and_style: {
             ...data.settings?.theme_and_style,
             doc_width: value.doc_width,
@@ -69,28 +88,20 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
   };
 
   useEffect(() => {
-    // setValue('theme_mode', data.settings?.theme_mode as 'light' | 'dark');
-    // setValue('bg_image', data.settings?.theme_and_style?.bg_image || '');
     const style = data.settings?.theme_and_style;
     setValue('doc_width', style?.doc_width || 'full');
     setValue(
       'blog_list_style',
-      (style?.blog_list_style as ThemeAndStyleSetting['blog_list_style']) ||
-        'cards',
+      (style?.blog_list_style as BlogListStyle) || 'cards',
     );
     setValue(
       'blog_detail_style',
-      (style?.blog_detail_style as ThemeAndStyleSetting['blog_detail_style']) ||
-        'clean',
+      (style?.blog_detail_style as BlogDetailStyle) || 'clean',
     );
-    setValue(
-      'doc_style',
-      (style?.doc_style as ThemeAndStyleSetting['doc_style']) || 'classic',
-    );
+    setValue('doc_style', (style?.doc_style as DocStyle) || 'classic');
     setValue(
       'content_distinction',
-      (style?.content_distinction as ThemeAndStyleSetting['content_distinction']) ||
-        'balanced',
+      (style?.content_distinction as ContentDistinction) || 'balanced',
     );
   }, [data, setValue]);
 
@@ -100,46 +111,6 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
       isEdit={isEdit}
       onSubmit={handleSubmit(onSubmit)}
     >
-      {/* <FormItem label='配色方案'>
-        <Controller
-          control={control}
-          name='theme_mode'
-          render={({ field }) => (
-            <Select
-              {...field}
-              sx={{ width: '100%', height: 52 }}
-              onChange={e => {
-                field.onChange(e.target.value as 'light' | 'dark');
-                setIsEdit(true);
-              }}
-            >
-              <MenuItem value='light'>浅色模式</MenuItem>
-              <MenuItem value='dark'>深色模式</MenuItem>
-            </Select>
-          )}
-        />
-      </FormItem> */}
-
-      {/* <FormItem label='背景图片'>
-        <Controller
-          control={control}
-          name='bg_image'
-          render={({ field }) => (
-            <UploadFile
-              {...field}
-              id='bg_image'
-              type='url'
-              accept='image/*'
-              width={80}
-              onChange={url => {
-                field.onChange(url);
-                setIsEdit(true);
-              }}
-            />
-          )}
-        />{' '}
-      </FormItem> */}
-
       <FormItem
         label={t('setting.pageWidth')}
         sx={{ alignItems: 'flex-start' }}
@@ -209,135 +180,180 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
         />
       </FormItem>
 
-      <FormItem label={t('setting.blogListStyle')}>
+      <FormItem
+        label={t('setting.blogListStyle')}
+        sx={{ alignItems: 'flex-start' }}
+      >
         <Controller
           control={control}
           name='blog_list_style'
           render={({ field }) => (
-            <RadioGroup
-              row
-              {...field}
-              onChange={e => {
-                field.onChange(e.target.value);
+            <StyleOptionGrid<BlogListStyle>
+              value={(field.value as BlogListStyle) || 'cards'}
+              onChange={next => {
+                field.onChange(next);
                 setIsEdit(true);
               }}
-            >
-              <FormControlLabel
-                value='cards'
-                control={<Radio size='small' />}
-                label={t('setting.blogListStyleCards')}
-              />
-              <FormControlLabel
-                value='editorial'
-                control={<Radio size='small' />}
-                label={t('setting.blogListStyleEditorial')}
-              />
-              <FormControlLabel
-                value='list'
-                control={<Radio size='small' />}
-                label={t('setting.blogListStyleList')}
-              />
-              <FormControlLabel
-                value='masonry'
-                control={<Radio size='small' />}
-                label={t('setting.blogListStyleMasonry')}
-              />
-            </RadioGroup>
+              options={[
+                {
+                  value: 'cards',
+                  label: t('setting.blogListStyleCards'),
+                  description: t('setting.blogListStyleCardsDesc'),
+                  wireframe: <BlogListWireframe style='cards' />,
+                },
+                {
+                  value: 'editorial',
+                  label: t('setting.blogListStyleEditorial'),
+                  description: t('setting.blogListStyleEditorialDesc'),
+                  wireframe: <BlogListWireframe style='editorial' />,
+                },
+                {
+                  value: 'list',
+                  label: t('setting.blogListStyleList'),
+                  description: t('setting.blogListStyleListDesc'),
+                  wireframe: <BlogListWireframe style='list' />,
+                },
+                {
+                  value: 'masonry',
+                  label: t('setting.blogListStyleMasonry'),
+                  description: t('setting.blogListStyleMasonryDesc'),
+                  wireframe: <BlogListWireframe style='masonry' />,
+                },
+              ]}
+            />
           )}
         />
       </FormItem>
 
-      <FormItem label={t('setting.blogDetailStyle')}>
+      <FormItem
+        label={t('setting.blogDetailStyle')}
+        sx={{ alignItems: 'flex-start' }}
+      >
         <Controller
           control={control}
           name='blog_detail_style'
           render={({ field }) => (
-            <RadioGroup
-              row
-              {...field}
-              onChange={e => {
-                field.onChange(e.target.value);
+            <StyleOptionGrid<BlogDetailStyle>
+              value={(field.value as BlogDetailStyle) || 'clean'}
+              onChange={next => {
+                field.onChange(next);
                 setIsEdit(true);
               }}
-            >
-              <FormControlLabel
-                value='clean'
-                control={<Radio size='small' />}
-                label={t('setting.blogDetailStyleClean')}
-              />
-              <FormControlLabel
-                value='with_toc'
-                control={<Radio size='small' />}
-                label={t('setting.blogDetailStyleWithToc')}
-              />
-              <FormControlLabel
-                value='hero'
-                control={<Radio size='small' />}
-                label={t('setting.blogDetailStyleHero')}
-              />
-            </RadioGroup>
+              options={[
+                {
+                  value: 'clean',
+                  label: t('setting.blogDetailStyleClean'),
+                  description: t('setting.blogDetailStyleCleanDesc'),
+                  wireframe: <BlogDetailWireframe style='clean' />,
+                },
+                {
+                  value: 'with_toc',
+                  label: t('setting.blogDetailStyleWithToc'),
+                  description: t('setting.blogDetailStyleWithTocDesc'),
+                  wireframe: <BlogDetailWireframe style='with_toc' />,
+                },
+                {
+                  value: 'hero',
+                  label: t('setting.blogDetailStyleHero'),
+                  description: t('setting.blogDetailStyleHeroDesc'),
+                  wireframe: <BlogDetailWireframe style='hero' />,
+                },
+                {
+                  value: 'magazine',
+                  label: t('setting.blogDetailStyleMagazine'),
+                  description: t('setting.blogDetailStyleMagazineDesc'),
+                  wireframe: <BlogDetailWireframe style='magazine' />,
+                },
+                {
+                  value: 'narrow',
+                  label: t('setting.blogDetailStyleNarrow'),
+                  description: t('setting.blogDetailStyleNarrowDesc'),
+                  wireframe: <BlogDetailWireframe style='narrow' />,
+                },
+              ]}
+            />
           )}
         />
       </FormItem>
 
-      <FormItem label={t('setting.docStyle')}>
+      <FormItem label={t('setting.docStyle')} sx={{ alignItems: 'flex-start' }}>
         <Controller
           control={control}
           name='doc_style'
           render={({ field }) => (
-            <RadioGroup
-              row
-              {...field}
-              onChange={e => {
-                field.onChange(e.target.value);
+            <StyleOptionGrid<DocStyle>
+              value={(field.value as DocStyle) || 'classic'}
+              onChange={next => {
+                field.onChange(next);
                 setIsEdit(true);
               }}
-            >
-              <FormControlLabel
-                value='classic'
-                control={<Radio size='small' />}
-                label={t('setting.docStyleClassic')}
-              />
-              <FormControlLabel
-                value='modern'
-                control={<Radio size='small' />}
-                label={t('setting.docStyleModern')}
-              />
-            </RadioGroup>
+              options={[
+                {
+                  value: 'classic',
+                  label: t('setting.docStyleClassic'),
+                  description: t('setting.docStyleClassicDesc'),
+                  wireframe: <DocStyleWireframe style='classic' />,
+                },
+                {
+                  value: 'modern',
+                  label: t('setting.docStyleModern'),
+                  description: t('setting.docStyleModernDesc'),
+                  wireframe: <DocStyleWireframe style='modern' />,
+                },
+              ]}
+            />
           )}
         />
       </FormItem>
 
-      <FormItem label={t('setting.contentDistinction')}>
+      <FormItem
+        label={t('setting.contentDistinction')}
+        sx={{ alignItems: 'flex-start' }}
+      >
         <Controller
           control={control}
           name='content_distinction'
           render={({ field }) => (
-            <RadioGroup
-              row
-              {...field}
-              onChange={e => {
-                field.onChange(e.target.value);
+            <StyleOptionGrid<ContentDistinction>
+              value={(field.value as ContentDistinction) || 'balanced'}
+              onChange={next => {
+                field.onChange(next);
                 setIsEdit(true);
               }}
-            >
-              <FormControlLabel
-                value='strong'
-                control={<Radio size='small' />}
-                label={t('setting.contentDistinctionStrong')}
-              />
-              <FormControlLabel
-                value='balanced'
-                control={<Radio size='small' />}
-                label={t('setting.contentDistinctionBalanced')}
-              />
-              <FormControlLabel
-                value='unified'
-                control={<Radio size='small' />}
-                label={t('setting.contentDistinctionUnified')}
-              />
-            </RadioGroup>
+              options={[
+                {
+                  value: 'strong',
+                  label: t('setting.contentDistinctionStrong'),
+                  description: t('setting.contentDistinctionStrongDesc'),
+                  wireframe: <DistinctionWireframe distinction='strong' />,
+                },
+                {
+                  value: 'balanced',
+                  label: t('setting.contentDistinctionBalanced'),
+                  description: t('setting.contentDistinctionBalancedDesc'),
+                  wireframe: <DistinctionWireframe distinction='balanced' />,
+                },
+                {
+                  value: 'unified',
+                  label: t('setting.contentDistinctionUnified'),
+                  description: t('setting.contentDistinctionUnifiedDesc'),
+                  wireframe: <DistinctionWireframe distinction='unified' />,
+                },
+              ]}
+            />
           )}
+        />
+      </FormItem>
+
+      <FormItem
+        label={t('setting.stylePreviewTitle')}
+        sx={{ alignItems: 'flex-start' }}
+      >
+        <LiveStylePreview
+          blogListStyle={blogListStyle}
+          blogDetailStyle={blogDetailStyle}
+          docStyle={docStyle}
+          contentDistinction={contentDistinction}
         />
       </FormItem>
     </SettingCardItem>

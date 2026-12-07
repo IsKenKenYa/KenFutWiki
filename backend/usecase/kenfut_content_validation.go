@@ -42,6 +42,10 @@ func NormalizeKenFutContentMetadata(m *domain.KenFutContentMetadata) error {
 	}
 	m.AuthorName = strings.TrimSpace(m.AuthorName)
 	m.Category = strings.TrimSpace(m.Category)
+	m.ArticleStyle = strings.TrimSpace(m.ArticleStyle)
+	if m.ArticleStyle != "" && !domain.IsValidBlogDetailStyle(m.ArticleStyle) {
+		return fmt.Errorf("invalid article_style")
+	}
 	m.Tags = uniqueContentStrings(m.Tags)
 	m.RelatedNodeIDs = uniqueContentStrings(m.RelatedNodeIDs)
 	for _, tag := range m.Tags {

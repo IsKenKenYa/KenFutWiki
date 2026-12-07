@@ -42,6 +42,7 @@ type KenFutContentMetadata struct {
 	FeaturedOrder  int         `json:"featured_order"`
 	RelatedNodeIDs []string    `json:"related_node_ids"`
 	CTAs           []KenFutCTA `json:"ctas"`
+	ArticleStyle   string      `json:"article_style,omitempty"`
 }
 
 func DefaultKenFutContentMetadata(nodeID string) KenFutContentMetadata {

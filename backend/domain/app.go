@@ -429,11 +429,15 @@ type ThemeAndStyle struct {
 	ContentDistinction string `json:"content_distinction,omitempty"`
 }
 
+func IsValidBlogDetailStyle(style string) bool {
+	return slices.Contains([]string{"clean", "with_toc", "hero", "magazine", "narrow"}, style)
+}
+
 func (s ThemeAndStyle) Validate() error {
 	if s.BlogListStyle != "" && !slices.Contains([]string{"cards", "editorial", "list", "masonry"}, s.BlogListStyle) {
 		return fmt.Errorf("invalid blog_list_style: %s", s.BlogListStyle)
 	}
-	if s.BlogDetailStyle != "" && !slices.Contains([]string{"clean", "with_toc", "hero"}, s.BlogDetailStyle) {
+	if s.BlogDetailStyle != "" && !IsValidBlogDetailStyle(s.BlogDetailStyle) {
 		return fmt.Errorf("invalid blog_detail_style: %s", s.BlogDetailStyle)
 	}
 	if s.DocStyle != "" && !slices.Contains([]string{"classic", "modern"}, s.DocStyle) {

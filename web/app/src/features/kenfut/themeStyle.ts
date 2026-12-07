@@ -23,6 +23,8 @@ const BLOG_DETAIL_STYLES = new Set<BlogDetailStyle>([
   'clean',
   'with_toc',
   'hero',
+  'magazine',
+  'narrow',
 ]);
 const DOC_STYLES = new Set<DocStyle>(['classic', 'modern']);
 const CONTENT_DISTINCTIONS = new Set<ContentDistinction>([
@@ -60,4 +62,15 @@ export function resolveSiteStyle(
     docStyle,
     contentDistinction,
   };
+}
+
+// 解析单篇文章最终生效的正文样式：文章单独配置优先于站点默认配置。
+export function resolveArticleDetailStyle(
+  articleStyle: string | undefined | null,
+  siteStyle: BlogDetailStyle,
+): BlogDetailStyle {
+  if (articleStyle && BLOG_DETAIL_STYLES.has(articleStyle as BlogDetailStyle)) {
+    return articleStyle as BlogDetailStyle;
+  }
+  return siteStyle;
 }

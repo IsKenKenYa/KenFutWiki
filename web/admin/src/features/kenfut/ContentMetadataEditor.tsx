@@ -25,7 +25,11 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getMetadata, saveMetadata } from './api';
 import PagePicker from './PagePicker';
-import type { ContentMetadata, CTA } from './types';
+import type { ArticleStyle, ContentMetadata, CTA } from './types';
+import {
+  BlogDetailWireframe,
+  StyleOptionGrid,
+} from '@/pages/setting/component/StylePresetCards';
 
 const emptyMetadata = (id: string): ContentMetadata => ({
   node_id: id,
@@ -41,6 +45,7 @@ const emptyMetadata = (id: string): ContentMetadata => ({
   featured_order: 0,
   related_node_ids: [],
   ctas: [],
+  article_style: '',
 });
 
 function ImageField({
@@ -281,6 +286,59 @@ export default function ContentMetadataEditor({
               required={value.channel !== 'docs'}
             />
           </Stack>
+          {value.channel !== 'docs' && (
+            <Stack spacing={1}>
+              <Typography variant='subtitle2'>
+                {t('kenfut.metadata.articleStyle')}
+              </Typography>
+              <Typography variant='caption' color='text.secondary'>
+                {t('kenfut.metadata.articleStyleHint')}
+              </Typography>
+              <StyleOptionGrid<ArticleStyle>
+                compact
+                value={value.article_style || ''}
+                onChange={next => update('article_style', next)}
+                options={[
+                  {
+                    value: '',
+                    label: t('setting.blogDetailStyleFollowSite'),
+                    description: t('setting.blogDetailStyleFollowSiteDesc'),
+                    wireframe: <BlogDetailWireframe style='' />,
+                  },
+                  {
+                    value: 'clean',
+                    label: t('setting.blogDetailStyleClean'),
+                    description: t('setting.blogDetailStyleCleanDesc'),
+                    wireframe: <BlogDetailWireframe style='clean' />,
+                  },
+                  {
+                    value: 'with_toc',
+                    label: t('setting.blogDetailStyleWithToc'),
+                    description: t('setting.blogDetailStyleWithTocDesc'),
+                    wireframe: <BlogDetailWireframe style='with_toc' />,
+                  },
+                  {
+                    value: 'hero',
+                    label: t('setting.blogDetailStyleHero'),
+                    description: t('setting.blogDetailStyleHeroDesc'),
+                    wireframe: <BlogDetailWireframe style='hero' />,
+                  },
+                  {
+                    value: 'magazine',
+                    label: t('setting.blogDetailStyleMagazine'),
+                    description: t('setting.blogDetailStyleMagazineDesc'),
+                    wireframe: <BlogDetailWireframe style='magazine' />,
+                  },
+                  {
+                    value: 'narrow',
+                    label: t('setting.blogDetailStyleNarrow'),
+                    description: t('setting.blogDetailStyleNarrowDesc'),
+                    wireframe: <BlogDetailWireframe style='narrow' />,
+                  },
+                ]}
+              />
+            </Stack>
+          )}
           <ImageField
             label={t('kenfut.metadata.cover')}
             value={value.cover_url}

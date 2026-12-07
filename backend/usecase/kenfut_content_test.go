@@ -88,3 +88,20 @@ func TestRelatedContentScore(t *testing.T) {
 		t.Fatal("unrelated content must not be recommended")
 	}
 }
+
+func TestNormalizeKenFutContentMetadataArticleStyle(t *testing.T) {
+	valid := []string{"", "clean", "with_toc", "hero", "magazine", "narrow"}
+	for _, style := range valid {
+		meta := domain.DefaultKenFutContentMetadata("node-1")
+		meta.ArticleStyle = style
+		if err := NormalizeKenFutContentMetadata(&meta); err != nil {
+			t.Fatalf("expected article_style %q to be valid, got error: %v", style, err)
+		}
+	}
+
+	invalid := domain.DefaultKenFutContentMetadata("node-1")
+	invalid.ArticleStyle = "unknown_style"
+	if err := NormalizeKenFutContentMetadata(&invalid); err == nil {
+		t.Fatal("expected invalid article_style to fail validation")
+	}
+}
