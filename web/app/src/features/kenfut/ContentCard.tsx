@@ -290,8 +290,18 @@ export default function ContentCard({
       sx={{
         minWidth: 0,
         height: '100%',
-        transition: 'transform 0.2s ease',
-        '&:hover': { transform: 'translateY(-2px)' },
+        ...(distinction === 'strong' && {
+          p: 2,
+          borderRadius: 3,
+          border: '1px solid',
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+        }),
+        transition: 'transform 0.2s ease, border-color 0.2s ease',
+        '&:hover': {
+          transform: 'translateY(-2px)',
+          ...(distinction === 'strong' && { borderColor: 'primary.main' }),
+        },
       }}
     >
       <Link

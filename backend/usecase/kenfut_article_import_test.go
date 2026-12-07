@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -28,12 +29,16 @@ func TestProcessExternalArticleHTMLWeChatCleanupAndRehost(t *testing.T) {
 </body>
 </html>`
 
+	var referersMu sync.Mutex
 	referers := map[string]string{}
 	uploader := func(_ context.Context, kbID, imageURL, referer string) (string, error) {
 		if kbID != "kb-1" {
-			t.Fatalf("unexpected kbID: %s", kbID)
+			t.Errorf("unexpected kbID: %s", kbID)
+			return "", errors.New("unexpected kbID")
 		}
+		referersMu.Lock()
 		referers[imageURL] = referer
+		referersMu.Unlock()
 		if strings.Contains(imageURL, "cover") {
 			return "kb-1/cover-local.png", nil
 		}
@@ -111,5 +116,30 @@ func TestProcessExternalArticleHTMLPartialImageFailureAndHTMLOutput(t *testing.T
 	}
 	if !strings.Contains(resp.Content, "/static-file/kb-2/ok.png") {
 		t.Fatalf("expected localized image url, got: %s", resp.Content)
+	}
+}
+
+func TestImageRefererSanitizesCrossOriginCredentialsAndResolvesRelativeLinks(t *testing.T) {
+	sourceURL := "https://user:secret@docs.example.test/zh/blog/post-1?token=abc#sec"
+	crossImg := "https://cdn.other.test/img.png"
+	sameImg := "https://docs.example.test/assets/a.png"
+
+	if got := imageRefererForURL(crossImg, sourceURL); got != "https://docs.example.test/" {
+		t.Fatalf("expected origin-only cross-origin referer, got %q", got)
+	}
+	if got := imageRefererForURL(sameImg, sourceURL); got != "https://docs.example.test/zh/blog/post-1" {
+		t.Fatalf("expected sanitized same-origin referer without query/user/fragment, got %q", got)
+	}
+
+	rawHTML := `<article><p><a href="../guide">指南</a> <a href="/docs/start">开始</a> <a href="#top">顶部</a></p></article>`
+	resp, err := processExternalArticleHTML(context.Background(), "kb-3", sourceURL, rawHTML, "html", nil)
+	if err != nil {
+		t.Fatalf("processExternalArticleHTML failed: %v", err)
+	}
+	if !strings.Contains(resp.Content, `href="https://user:secret@docs.example.test/zh/guide"`) && !strings.Contains(resp.Content, `href="https://docs.example.test/zh/guide"`) {
+		t.Fatalf("expected resolved relative link, got: %s", resp.Content)
+	}
+	if !strings.Contains(resp.Content, `/docs/start`) || !strings.Contains(resp.Content, `href="#top"`) {
+		t.Fatalf("expected resolved root link and preserved hash link, got: %s", resp.Content)
 	}
 }

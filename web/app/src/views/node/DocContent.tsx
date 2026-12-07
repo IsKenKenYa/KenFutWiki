@@ -224,9 +224,9 @@ const DocContent = ({
           alt=''
           sx={{
             width: '100%',
-            maxHeight: blogDetailStyle === 'hero' ? 540 : 440,
+            maxHeight: articleLayout && blogDetailStyle === 'hero' ? 540 : 440,
             objectFit: 'cover',
-            borderRadius: blogDetailStyle === 'hero' ? 3 : 2,
+            borderRadius: articleLayout && blogDetailStyle === 'hero' ? 3 : 2,
             mb: 4,
           }}
         />
@@ -266,15 +266,17 @@ const DocContent = ({
               margin: '16px 0',
               backgroundColor: '#000',
             },
-            iframe: {
-              width: '100%',
-              maxWidth: '100%',
-              aspectRatio: '16 / 9',
-              borderRadius: '10px',
-              border: 0,
-              display: 'block',
-              margin: '16px 0',
-            },
+            'iframe[src*="player.bilibili.com"], iframe[src*="youtube-nocookie.com"], iframe[src*="youtube.com/embed"], iframe[src*="player.vimeo.com"], iframe[src*="v.qq.com"]':
+              {
+                width: '100%',
+                maxWidth: '100%',
+                height: 'auto',
+                aspectRatio: '16 / 9',
+                borderRadius: '10px',
+                border: 0,
+                display: 'block',
+                margin: '16px 0',
+              },
             '.tableWrapper': {
               width:
                 docWidth === 'full'

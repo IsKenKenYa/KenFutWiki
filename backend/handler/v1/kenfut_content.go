@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	echoMiddleware "github.com/labstack/echo/v4/middleware"
 	"gorm.io/gorm"
 
 	"github.com/chaitin/panda-wiki/consts"
@@ -20,8 +21,14 @@ type KenFutContentHandler struct {
 
 func NewKenFutContentHandler(e *echo.Echo, u *usecase.KenFutContentUsecase, fileUsecase *usecase.FileUsecase, auth middleware.AuthMiddleware) *KenFutContentHandler {
 	h := &KenFutContentHandler{usecase: u, fileUsecase: fileUsecase}
+	e.POST(
+		"/api/kenfut/v1/contents/import-article",
+		h.ImportArticle,
+		echoMiddleware.BodyLimit("6M"),
+		auth.Authorize,
+		auth.ValidateKBUserPerm(consts.UserKBPermissionDocManage),
+	)
 	group := e.Group("/api/kenfut/v1/contents", auth.Authorize, auth.ValidateKBUserPerm(consts.UserKBPermissionDocManage))
-	group.POST("/import-article", h.ImportArticle)
 	group.GET("/:node_id", h.Get)
 	group.PUT("/:node_id", h.Update)
 	return h
@@ -104,8 +111,7 @@ func (h *KenFutContentHandler) Update(c echo.Context) error {
 //	@Summary	Import external or WeChat article
 //	@Tags		kenfut_content
 //	@Security	bearerAuth
-//	@Param		kb_id	query		string							false	"Knowledge base"
-//	@Param		body	body		domain.KenFutImportArticleReq	true	"Import request"
+//	@Param		body	body		domain.KenFutImportArticleReq	true	"Import request (kb_id required in body)"
 //	@Success	200		{object}	domain.PWResponse{data=domain.KenFutImportArticleResp}
 //	@Router		/api/kenfut/v1/contents/import-article [post]
 func (h *KenFutContentHandler) ImportArticle(c echo.Context) error {
@@ -113,17 +119,12 @@ func (h *KenFutContentHandler) ImportArticle(c echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return contentAdminError(c, err, http.StatusBadRequest)
 	}
-	kbID := c.QueryParam("kb_id")
-	if kbID == "" {
-		kbID = req.KBID
-	}
-	if kbID == "" {
+	if req.KBID == "" {
 		return c.JSON(http.StatusBadRequest, domain.PWResponse{Message: "kb_id is required"})
 	}
-	if req.KBID != "" && req.KBID != kbID {
+	if queryKB := c.QueryParam("kb_id"); queryKB != "" && queryKB != req.KBID {
 		return c.JSON(http.StatusBadRequest, domain.PWResponse{Message: "conflicting knowledge base"})
 	}
-	req.KBID = kbID
 	result, err := h.fileUsecase.ImportExternalArticle(c.Request().Context(), req)
 	if err != nil {
 		return contentAdminError(c, err, http.StatusBadRequest)

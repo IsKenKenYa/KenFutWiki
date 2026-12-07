@@ -28,13 +28,7 @@ const docTemplate = `{
                 "summary": "Import external or WeChat article",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "Knowledge base",
-                        "name": "kb_id",
-                        "in": "query"
-                    },
-                    {
-                        "description": "Import request",
+                        "description": "Import request (kb_id required in body)",
                         "name": "body",
                         "in": "body",
                         "required": true,

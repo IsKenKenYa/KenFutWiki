@@ -71,7 +71,7 @@ export default function EditorArticleImport({
       if (markdownRef && markdownSelection.current) {
         (markdownRef.current as MarkdownImportRef | null)?.replaceSelection({
           selection: markdownSelection.current,
-          text: result.content,
+          text: `\n\n${result.content}\n\n`,
         });
       } else if (editor) {
         editor.chain().focus().insertContent(result.content).run();

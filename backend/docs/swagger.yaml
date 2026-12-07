@@ -4741,11 +4741,7 @@ paths:
   /api/kenfut/v1/contents/import-article:
     post:
       parameters:
-      - description: Knowledge base
-        in: query
-        name: kb_id
-        type: string
-      - description: Import request
+      - description: Import request (kb_id required in body)
         in: body
         name: body
         required: true

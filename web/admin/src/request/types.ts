@@ -2529,11 +2529,6 @@ export interface V1BlockWordRequest {
   kb_id: string;
 }
 
-export interface PostApiKenfutV1ContentsImportArticleParams {
-  /** Knowledge base */
-  kb_id?: string;
-}
-
 export interface GetApiKenfutV1ContentsNodeIdParams {
   /** Knowledge base */
   kb_id: string;

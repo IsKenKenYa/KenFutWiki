@@ -62,13 +62,10 @@ export const importExternalArticle = (payload: {
   html?: string;
   format: 'markdown' | 'html';
 }) =>
-  kenfutRequest<ImportArticleResult>(
-    `/contents/import-article?kb_id=${encodeURIComponent(payload.kb_id)}`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-  );
+  kenfutRequest<ImportArticleResult>('/contents/import-article', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 export const getProducts = (kb: string, signal?: AbortSignal) =>
   kenfutRequest<{ items: Product[] }>(
     `/products?kb_id=${encodeURIComponent(kb)}`,

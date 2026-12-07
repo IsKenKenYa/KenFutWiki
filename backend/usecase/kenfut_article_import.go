@@ -22,7 +22,9 @@ import (
 
 const (
 	articleFetchTimeout     = 20 * time.Second
+	articleRehostTimeout    = 60 * time.Second
 	maxArticleHTMLSize      = 5 * 1024 * 1024
+	maxImportImageCount     = 50
 	maxImportImageWorkers   = 4
 	articleImportUserAgent  = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 	wechatDefaultRefererURL = "https://mp.weixin.qq.com/"
@@ -118,6 +120,9 @@ func processExternalArticleHTML(
 	}
 
 	baseURL, _ := url.Parse(sourceURL)
+	if baseURL != nil {
+		baseURL.User = nil
+	}
 	title := extractArticleTitle(doc)
 	summary := extractArticleSummary(doc)
 	coverCandidate := resolveArticleURL(baseURL, extractArticleCover(doc))
@@ -137,6 +142,7 @@ func processExternalArticleHTML(
 
 	uploadedMap, failedImages := rehostArticleImages(ctx, kbID, sourceURL, imageURLs, upload)
 	rewriteImageNodes(contentRoot, baseURL, uploadedMap)
+	rewriteLinkNodes(contentRoot, baseURL)
 
 	var buf bytes.Buffer
 	for child := contentRoot.FirstChild; child != nil; child = child.NextSibling {
@@ -324,6 +330,31 @@ func rewriteImageNodes(root *html.Node, baseURL *url.URL, uploaded map[string]st
 	walk(root)
 }
 
+func rewriteLinkNodes(root *html.Node, baseURL *url.URL) {
+	if baseURL == nil || !baseURL.IsAbs() {
+		return
+	}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && strings.EqualFold(n.Data, "a") {
+			for i := range n.Attr {
+				if !strings.EqualFold(n.Attr[i].Key, "href") {
+					continue
+				}
+				raw := strings.TrimSpace(n.Attr[i].Val)
+				if raw == "" || strings.HasPrefix(raw, "#") || strings.HasPrefix(strings.ToLower(raw), "mailto:") {
+					continue
+				}
+				n.Attr[i].Val = resolveArticleURL(baseURL, raw)
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+}
+
 func rehostArticleImages(
 	ctx context.Context,
 	kbID string,
@@ -337,44 +368,78 @@ func rehostArticleImages(
 		return uploaded, failed
 	}
 
-	sem := make(chan struct{}, maxImportImageWorkers)
+	targets := imageURLs
+	if len(targets) > maxImportImageCount {
+		failed = append(failed, targets[maxImportImageCount:]...)
+		targets = targets[:maxImportImageCount]
+	}
+
+	rehostCtx, cancel := context.WithTimeout(ctx, articleRehostTimeout)
+	defer cancel()
+
+	jobs := make(chan string, len(targets))
+	for _, imgURL := range targets {
+		jobs <- imgURL
+	}
+	close(jobs)
+
+	workerCount := maxImportImageWorkers
+	if len(targets) < workerCount {
+		workerCount = len(targets)
+	}
+
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-
-	for _, imgURL := range imageURLs {
+	for range workerCount {
 		wg.Add(1)
-		go func(target string) {
+		go func() {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-
-			referer := imageRefererForURL(target, sourceURL)
-			key, err := upload(ctx, kbID, target, referer)
-			mu.Lock()
-			defer mu.Unlock()
-			if err != nil {
-				failed = append(failed, target)
-				return
+			for target := range jobs {
+				if rehostCtx.Err() != nil {
+					mu.Lock()
+					failed = append(failed, target)
+					mu.Unlock()
+					continue
+				}
+				referer := imageRefererForURL(target, sourceURL)
+				key, err := upload(rehostCtx, kbID, target, referer)
+				mu.Lock()
+				if err != nil {
+					failed = append(failed, target)
+				} else {
+					uploaded[target] = "/static-file/" + strings.TrimPrefix(key, "/")
+				}
+				mu.Unlock()
 			}
-			uploaded[target] = "/static-file/" + strings.TrimPrefix(key, "/")
-		}(imgURL)
+		}()
 	}
 	wg.Wait()
 	return uploaded, failed
 }
 
 func imageRefererForURL(imageURL, sourceURL string) string {
-	parsed, err := url.Parse(imageURL)
-	if err == nil {
-		host := strings.ToLower(parsed.Hostname())
+	imgParsed, imgErr := url.Parse(imageURL)
+	if imgErr == nil {
+		host := strings.ToLower(imgParsed.Hostname())
 		if strings.HasSuffix(host, "qpic.cn") || strings.HasSuffix(host, "qlogo.cn") || strings.HasSuffix(host, "weixin.qq.com") {
 			return wechatDefaultRefererURL
 		}
 	}
-	if sourceURL != "" {
-		return sourceURL
+	if sourceURL == "" {
+		return ""
 	}
-	return ""
+	srcParsed, srcErr := url.Parse(sourceURL)
+	if srcErr != nil || srcParsed.Scheme == "" || srcParsed.Host == "" {
+		return ""
+	}
+	// 去除用户信息与片段，跨源图片请求只发送来源站点以避免泄露查询参数中的凭据。
+	srcParsed.User = nil
+	srcParsed.Fragment = ""
+	if imgErr == nil && strings.EqualFold(srcParsed.Scheme, imgParsed.Scheme) && strings.EqualFold(srcParsed.Host, imgParsed.Host) {
+		srcParsed.RawQuery = ""
+		return srcParsed.String()
+	}
+	return srcParsed.Scheme + "://" + srcParsed.Host + "/"
 }
 
 func preferredImageSource(img *html.Node) string {

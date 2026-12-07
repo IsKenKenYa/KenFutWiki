@@ -17,7 +17,6 @@ import {
   DomainKenFutImportArticleResp,
   DomainPWResponse,
   GetApiKenfutV1ContentsNodeIdParams,
-  PostApiKenfutV1ContentsImportArticleParams,
   PutApiKenfutV1ContentsNodeIdParams,
 } from "./types";
 
@@ -36,7 +35,6 @@ import {
  */
 
 export const postApiKenfutV1ContentsImportArticle = (
-  query: PostApiKenfutV1ContentsImportArticleParams,
   body: DomainKenFutImportArticleReq,
   params: RequestParams = {},
 ) =>
@@ -47,7 +45,6 @@ export const postApiKenfutV1ContentsImportArticle = (
   >({
     path: `/api/kenfut/v1/contents/import-article`,
     method: "POST",
-    query: query,
     body: body,
     secure: true,
     type: ContentType.Json,
