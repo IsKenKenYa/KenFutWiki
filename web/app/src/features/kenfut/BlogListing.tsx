@@ -16,8 +16,10 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useLocaleBasePath } from '@/hooks';
+import { useStore } from '@/provider';
 import ContentCard from './ContentCard';
 import { localHref } from './links';
+import { resolveSiteStyle } from './themeStyle';
 import type { ContentList, ContentQuery, PublishedContent } from './types';
 
 export default function BlogListing({
@@ -37,6 +39,10 @@ export default function BlogListing({
 }) {
   const router = useRouter();
   const basePath = useLocaleBasePath();
+  const { kbDetail } = useStore();
+  const { blogListStyle, contentDistinction } = resolveSiteStyle(
+    kbDetail?.settings?.theme_and_style,
+  );
   const t = useTranslations('blog');
   const tCommon = useTranslations('common');
   const [search, setSearch] = useState(query.q || '');
@@ -55,6 +61,29 @@ export default function BlogListing({
     : query.tag
       ? t('tagTitle', { name: query.tag })
       : t('title');
+  const showFeaturedSection =
+    !!featured.length &&
+    !query.q &&
+    !query.category &&
+    !query.tag &&
+    contentDistinction !== 'unified';
+  const listCardVariant =
+    blogListStyle === 'list'
+      ? 'list'
+      : blogListStyle === 'masonry'
+        ? 'masonry'
+        : 'card';
+  const gridColumns =
+    blogListStyle === 'list'
+      ? { xs: '1fr' }
+      : blogListStyle === 'editorial' || blogListStyle === 'masonry'
+        ? { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }
+        : {
+            xs: '1fr',
+            sm: 'repeat(2, minmax(0, 1fr))',
+            lg: 'repeat(3, minmax(0, 1fr))',
+          };
+
   return (
     <>
       <Stack
@@ -127,7 +156,7 @@ export default function BlogListing({
           ))}
         </Stack>
       )}
-      {!!tags.length && (
+      {!!tags.length && contentDistinction !== 'unified' && (
         <Stack direction='row' gap={0.75} flexWrap='wrap' sx={{ mb: 4 }}>
           {tags.map(tag => (
             <Chip
@@ -143,7 +172,7 @@ export default function BlogListing({
           ))}
         </Stack>
       )}
-      {!!featured.length && !query.q && !query.category && !query.tag && (
+      {showFeaturedSection && (
         <Box component='section' sx={{ mb: 5 }}>
           <Typography
             component='h2'
@@ -152,20 +181,56 @@ export default function BlogListing({
           >
             {t('featured')}
           </Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: '1fr',
-                sm: 'repeat(2, minmax(0, 1fr))',
-              },
-              gap: 4,
-            }}
-          >
-            {featured.map(item => (
-              <ContentCard key={item.id} content={item} />
-            ))}
-          </Box>
+          {blogListStyle === 'editorial' ? (
+            <Stack gap={4}>
+              <ContentCard
+                content={featured[0]}
+                variant='featured-hero'
+                distinction={contentDistinction}
+              />
+              {featured.length > 1 && (
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: '1fr',
+                      sm: 'repeat(2, minmax(0, 1fr))',
+                    },
+                    gap: 4,
+                  }}
+                >
+                  {featured.slice(1).map(item => (
+                    <ContentCard
+                      key={item.id}
+                      content={item}
+                      variant='card'
+                      distinction={contentDistinction}
+                    />
+                  ))}
+                </Box>
+              )}
+            </Stack>
+          ) : (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                },
+                gap: 4,
+              }}
+            >
+              {featured.map(item => (
+                <ContentCard
+                  key={item.id}
+                  content={item}
+                  variant={listCardVariant}
+                  distinction={contentDistinction}
+                />
+              ))}
+            </Box>
+          )}
           <Divider sx={{ mt: 5 }} />
         </Box>
       )}
@@ -178,21 +243,35 @@ export default function BlogListing({
           <Typography color='text.secondary' sx={{ mb: 3 }}>
             {t('count', { count: result.total })}
           </Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: '1fr',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(3, minmax(0, 1fr))',
-              },
-              gap: { xs: 4, md: 5 },
-            }}
-          >
-            {result.items.map(item => (
-              <ContentCard key={item.id} content={item} />
-            ))}
-          </Box>
+          {blogListStyle === 'list' ? (
+            <Box sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
+              {result.items.map(item => (
+                <ContentCard
+                  key={item.id}
+                  content={item}
+                  variant='list'
+                  distinction={contentDistinction}
+                />
+              ))}
+            </Box>
+          ) : (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: gridColumns,
+                gap: { xs: 4, md: 5 },
+              }}
+            >
+              {result.items.map(item => (
+                <ContentCard
+                  key={item.id}
+                  content={item}
+                  variant={listCardVariant}
+                  distinction={contentDistinction}
+                />
+              ))}
+            </Box>
+          )}
           {result.total > result.page_size && (
             <Stack alignItems='center' sx={{ mt: 6 }}>
               <Pagination

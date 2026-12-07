@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/chaitin/panda-wiki/consts"
@@ -420,8 +421,28 @@ type AIFeedbackSettings struct {
 }
 
 type ThemeAndStyle struct {
-	BGImage  string `json:"bg_image,omitempty"`
-	DocWidth string `json:"doc_width,omitempty"`
+	BGImage            string `json:"bg_image,omitempty"`
+	DocWidth           string `json:"doc_width,omitempty"`
+	BlogListStyle      string `json:"blog_list_style,omitempty"`
+	BlogDetailStyle    string `json:"blog_detail_style,omitempty"`
+	DocStyle           string `json:"doc_style,omitempty"`
+	ContentDistinction string `json:"content_distinction,omitempty"`
+}
+
+func (s ThemeAndStyle) Validate() error {
+	if s.BlogListStyle != "" && !slices.Contains([]string{"cards", "editorial", "list", "masonry"}, s.BlogListStyle) {
+		return fmt.Errorf("invalid blog_list_style: %s", s.BlogListStyle)
+	}
+	if s.BlogDetailStyle != "" && !slices.Contains([]string{"clean", "with_toc", "hero"}, s.BlogDetailStyle) {
+		return fmt.Errorf("invalid blog_detail_style: %s", s.BlogDetailStyle)
+	}
+	if s.DocStyle != "" && !slices.Contains([]string{"classic", "modern"}, s.DocStyle) {
+		return fmt.Errorf("invalid doc_style: %s", s.DocStyle)
+	}
+	if s.ContentDistinction != "" && !slices.Contains([]string{"strong", "balanced", "unified"}, s.ContentDistinction) {
+		return fmt.Errorf("invalid content_distinction: %s", s.ContentDistinction)
+	}
+	return nil
 }
 
 type CatalogSettings struct {

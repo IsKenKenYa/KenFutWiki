@@ -8,6 +8,7 @@ import type { PublishedContent } from '@/features/kenfut/types';
 import { localHref } from '@/features/kenfut/links';
 import { useBasePath, useLocaleBasePath } from '@/hooks';
 import { getImagePath } from '@/utils/getImagePath';
+import type { ContentDistinction, DocStyle } from '@/assets/type';
 import { IconFuzhi, IconWenjian, IconWenjianjia } from '@panda-wiki/icons';
 
 interface DocMetaInfoProps {
@@ -18,6 +19,9 @@ interface DocMetaInfoProps {
   onCopyDocMd: () => void;
   publication?: PublishedContent;
   showPV?: boolean;
+  articleLayout?: boolean;
+  docStyle?: DocStyle;
+  contentDistinction?: ContentDistinction;
 }
 
 const DocMetaInfo = ({
@@ -28,6 +32,9 @@ const DocMetaInfo = ({
   onCopyDocMd,
   publication,
   showPV = false,
+  articleLayout = false,
+  docStyle = 'classic',
+  contentDistinction = 'balanced',
 }: DocMetaInfoProps) => {
   const basePath = useBasePath();
   const linkBasePath = useLocaleBasePath();
@@ -35,6 +42,12 @@ const DocMetaInfo = ({
   const format = useFormatter();
   const accountName = (account?: string) =>
     account === 'admin' ? t('admin') : account;
+  const showDefaultFileIcon =
+    !articleLayout &&
+    docStyle === 'classic' &&
+    contentDistinction !== 'unified';
+  const showAuthorMeta = contentDistinction !== 'unified';
+  const showTagChips = contentDistinction !== 'unified' || articleLayout;
   return (
     <>
       <Stack
@@ -52,11 +65,13 @@ const DocMetaInfo = ({
       >
         {info?.meta?.emoji ? (
           <Box sx={{ flexShrink: 0 }}>{info?.meta?.emoji}</Box>
-        ) : info?.type === 1 ? (
-          <IconWenjianjia sx={{ flexShrink: 0, mt: 0.5 }} />
-        ) : (
-          <IconWenjian sx={{ flexShrink: 0, mt: 0.5 }} />
-        )}
+        ) : showDefaultFileIcon ? (
+          info?.type === 1 ? (
+            <IconWenjianjia sx={{ flexShrink: 0, mt: 0.5 }} />
+          ) : (
+            <IconWenjian sx={{ flexShrink: 0, mt: 0.5 }} />
+          )
+        ) : null}
         {info?.name}
       </Stack>
       <Stack
@@ -73,13 +88,15 @@ const DocMetaInfo = ({
         >
           {publication && (
             <>
-              {publication.author_avatar && (
+              {showAuthorMeta && publication.author_avatar && (
                 <Avatar
                   src={getImagePath(publication.author_avatar, basePath)}
                   sx={{ width: 28, height: 28 }}
                 />
               )}
-              <Box>{publication.author_name || t('editorialTeam')}</Box>
+              {showAuthorMeta && (
+                <Box>{publication.author_name || t('editorialTeam')}</Box>
+              )}
               <Box
                 component='time'
                 dateTime={publication.display_date || publication.created_at}
@@ -142,7 +159,7 @@ const DocMetaInfo = ({
             </Tooltip>
           )}
       </Stack>
-      {publication && (
+      {publication && showTagChips && (
         <Stack direction='row' gap={1} flexWrap='wrap' sx={{ mb: 3 }}>
           {publication.category && (
             <Chip

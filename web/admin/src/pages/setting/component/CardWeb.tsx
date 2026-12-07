@@ -72,6 +72,10 @@ const CardWeb = ({ kb, refresh }: CardWebProps) => {
                 ...info.settings?.theme_and_style,
                 doc_width: value.doc_width,
                 bg_image: value.bg_image,
+                blog_list_style: value.blog_list_style,
+                blog_detail_style: value.blog_detail_style,
+                doc_style: value.doc_style,
+                content_distinction: value.content_distinction,
               },
             },
           });

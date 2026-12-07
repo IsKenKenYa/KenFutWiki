@@ -10,6 +10,7 @@ interface AdjacentDocNavProps {
   next?: ITreeItem;
   basePath: string;
   hasCommentSection?: boolean;
+  modern?: boolean;
 }
 
 const AdjacentDocNav = ({
@@ -17,8 +18,121 @@ const AdjacentDocNav = ({
   next,
   basePath,
   hasCommentSection = false,
+  modern = false,
 }: AdjacentDocNavProps) => {
   if (!prev && !next) return null;
+
+  if (modern) {
+    return (
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+          gap: 2,
+          mt: 6,
+          pt: 4,
+          borderTop: '1px solid',
+          borderColor: 'divider',
+          mb: hasCommentSection ? 0 : 2,
+        }}
+      >
+        {prev ? (
+          <Box
+            component={Link}
+            href={`${basePath}/node/${prev.id}`}
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 0.75,
+              p: 2.5,
+              borderRadius: 2,
+              border: '1px solid',
+              borderColor: 'divider',
+              textDecoration: 'none',
+              color: 'text.primary',
+              transition: 'border-color 0.2s ease, transform 0.2s ease',
+              '&:hover': {
+                borderColor: 'primary.main',
+                transform: 'translateY(-1px)',
+              },
+            }}
+          >
+            <Stack
+              direction='row'
+              alignItems='center'
+              gap={0.5}
+              sx={{ fontSize: 12, color: 'text.secondary' }}
+            >
+              <IconMianbaoxie
+                sx={{ fontSize: 12, transform: 'rotate(180deg)' }}
+              />
+              <span>上一篇</span>
+            </Stack>
+            <Box
+              sx={{
+                fontWeight: 600,
+                fontSize: 15,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {prev.name}
+            </Box>
+          </Box>
+        ) : (
+          <Box />
+        )}
+        {next ? (
+          <Box
+            component={Link}
+            href={`${basePath}/node/${next.id}`}
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-end',
+              gap: 0.75,
+              p: 2.5,
+              borderRadius: 2,
+              border: '1px solid',
+              borderColor: 'divider',
+              textDecoration: 'none',
+              color: 'text.primary',
+              transition: 'border-color 0.2s ease, transform 0.2s ease',
+              '&:hover': {
+                borderColor: 'primary.main',
+                transform: 'translateY(-1px)',
+              },
+            }}
+          >
+            <Stack
+              direction='row'
+              alignItems='center'
+              gap={0.5}
+              sx={{ fontSize: 12, color: 'text.secondary' }}
+            >
+              <span>下一篇</span>
+              <IconMianbaoxie sx={{ fontSize: 12 }} />
+            </Stack>
+            <Box
+              sx={{
+                fontWeight: 600,
+                fontSize: 15,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                maxWidth: '100%',
+              }}
+            >
+              {next.name}
+            </Box>
+          </Box>
+        ) : (
+          <Box />
+        )}
+      </Box>
+    );
+  }
 
   return (
     <Stack

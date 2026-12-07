@@ -164,6 +164,10 @@ func (u *AppUsecase) ValidateUpdateApp(ctx context.Context, id string, req *doma
 		}
 	}
 
+	if err := req.Settings.ThemeAndStyle.Validate(); err != nil {
+		return err
+	}
+
 	return nil
 }
 

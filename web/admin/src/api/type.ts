@@ -333,9 +333,18 @@ export type CustomCodeSetting = {
   body_code: string;
 };
 
+export type BlogListStyle = 'cards' | 'editorial' | 'list' | 'masonry';
+export type BlogDetailStyle = 'clean' | 'with_toc' | 'hero';
+export type DocStyle = 'classic' | 'modern';
+export type ContentDistinction = 'strong' | 'balanced' | 'unified';
+
 export type ThemeAndStyleSetting = {
   bg_image: string;
   doc_width?: string;
+  blog_list_style?: BlogListStyle;
+  blog_detail_style?: BlogDetailStyle;
+  doc_style?: DocStyle;
+  content_distinction?: ContentDistinction;
 };
 
 export type ThemeMode = {

@@ -1827,6 +1827,10 @@ export interface DomainTextReq {
 
 export interface DomainThemeAndStyle {
   bg_image?: string;
+  blog_detail_style?: string;
+  blog_list_style?: string;
+  content_distinction?: string;
+  doc_style?: string;
   doc_width?: string;
 }
 

@@ -23,6 +23,7 @@ import DocMetaInfo from './components/DocMetaInfo';
 import CommentSection from './components/CommentSection';
 import ContentEngagement from '@/features/kenfut/ContentEngagement';
 import ContentBreadcrumbs from '@/features/kenfut/ContentBreadcrumbs';
+import { resolveSiteStyle } from '@/features/kenfut/themeStyle';
 import { getImagePath } from '@/utils/getImagePath';
 import type { PageTarget, PublishedContent } from '@/features/kenfut/types';
 
@@ -55,6 +56,15 @@ const DocContent = ({
   const docId = info?.id || '';
   const [commentList, setCommentList] = useState<any[]>(propsCommentList ?? []);
   const appDetail = kbDetail?.settings;
+  const { blogDetailStyle, docStyle, contentDistinction } = resolveSiteStyle(
+    appDetail?.theme_and_style,
+  );
+  const articleMaxWidth =
+    blogDetailStyle === 'hero'
+      ? 960
+      : blogDetailStyle === 'with_toc'
+        ? 780
+        : 820;
   const {
     control,
     handleSubmit,
@@ -174,7 +184,13 @@ const DocContent = ({
           backgroundColor: `${alpha(theme.palette.primary.main, 0.2)} !important`,
         },
         ...(articleLayout
-          ? { width: '100%', maxWidth: 880, mx: 'auto' }
+          ? {
+              width: '100%',
+              maxWidth: articleMaxWidth,
+              mx: blogDetailStyle === 'with_toc' ? 0 : 'auto',
+              flex: 1,
+              minWidth: 0,
+            }
           : (getDocContentSx({
               docWidth: docWidth || 'full',
               mobile,
@@ -196,6 +212,9 @@ const DocContent = ({
         showPV={kbDetail?.settings?.stats_setting?.pv_enable === true}
         kbDetailCopySetting={kbDetail?.settings?.copy_setting}
         onCopyDocMd={onCopyDocMd}
+        articleLayout={articleLayout}
+        docStyle={docStyle}
+        contentDistinction={contentDistinction}
       />
 
       {publishedContent?.cover_url && (
@@ -205,9 +224,9 @@ const DocContent = ({
           alt=''
           sx={{
             width: '100%',
-            maxHeight: 480,
+            maxHeight: blogDetailStyle === 'hero' ? 540 : 440,
             objectFit: 'cover',
-            borderRadius: 2,
+            borderRadius: blogDetailStyle === 'hero' ? 3 : 2,
             mb: 4,
           }}
         />
@@ -271,6 +290,7 @@ const DocContent = ({
           next={adjacentDocs.next}
           basePath={basePath}
           hasCommentSection={appDetail?.web_app_comment_settings?.is_enable}
+          modern={docStyle === 'modern' || contentDistinction === 'unified'}
         />
       )}
 

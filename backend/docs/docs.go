@@ -12838,6 +12838,18 @@ const docTemplate = `{
                 "bg_image": {
                     "type": "string"
                 },
+                "blog_detail_style": {
+                    "type": "string"
+                },
+                "blog_list_style": {
+                    "type": "string"
+                },
+                "content_distinction": {
+                    "type": "string"
+                },
+                "doc_style": {
+                    "type": "string"
+                },
                 "doc_width": {
                     "type": "string"
                 }

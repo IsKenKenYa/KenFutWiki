@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import DocAnchor from './DocAnchor';
 import DocContent from './DocContent';
+import { resolveSiteStyle } from '@/features/kenfut/themeStyle';
 import type { PageTarget, PublishedContent } from '@/features/kenfut/types';
 
 const Doc = ({
@@ -67,6 +68,15 @@ const Doc = ({
     if (articleLayout) return 'full';
     return kbDetail?.settings?.theme_and_style?.doc_width || 'full';
   }, [articleLayout, kbDetail]);
+
+  const { blogDetailStyle, docStyle, contentDistinction } = useMemo(
+    () => resolveSiteStyle(kbDetail?.settings?.theme_and_style),
+    [kbDetail?.settings?.theme_and_style],
+  );
+  const showArticleToc =
+    articleLayout && !mobile && blogDetailStyle === 'with_toc';
+  const modernAnchor =
+    docStyle === 'modern' || contentDistinction === 'unified';
 
   useCopy({
     mode:
@@ -143,6 +153,32 @@ const Doc = ({
             >
               <DocSkeleton showSummary={node?.type === 2} />
             </Box>
+          ) : showArticleToc ? (
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'center',
+                gap: 6,
+                width: '100%',
+              }}
+            >
+              <DocContent
+                info={node}
+                docWidth={docWidth}
+                editorRef={editorRef}
+                characterCount={characterCount}
+                readingMinutes={readingMinutes}
+                publishedContent={publishedContent}
+                pageTargets={pageTargets}
+                articleLayout={articleLayout}
+              />
+              <DocAnchor
+                headings={headings}
+                scrollContainerId='window'
+                modern={modernAnchor}
+              />
+            </Box>
           ) : (
             <DocContent
               info={node}
@@ -155,7 +191,9 @@ const Doc = ({
               articleLayout={articleLayout}
             />
           )}
-          {!mobile && !articleLayout && <DocAnchor headings={headings} />}
+          {!mobile && !articleLayout && (
+            <DocAnchor headings={headings} modern={modernAnchor} />
+          )}
           {!articleLayout && <DocFab nodeId={node?.id} />}
           {!articleLayout && <ScrollToTopFab />}
         </>

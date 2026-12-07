@@ -13,6 +13,8 @@ import { useEffect, useMemo, useRef } from 'react';
 
 interface DocAnchorProps {
   headings: TocList;
+  scrollContainerId?: string;
+  modern?: boolean;
 }
 
 interface TreeHeading extends TocItem {
@@ -25,7 +27,11 @@ const HeadingSx = [
   { fontWeight: 400, color: 'text.tertiary' },
 ];
 
-const DocAnchor = ({ headings }: DocAnchorProps) => {
+const DocAnchor = ({
+  headings,
+  scrollContainerId = 'scroll-container',
+  modern = false,
+}: DocAnchorProps) => {
   const { navList = [] } = useStore();
   const hasNavBar = navList.length > 1;
   const offset = hasNavBar
@@ -34,7 +40,7 @@ const DocAnchor = ({ headings }: DocAnchorProps) => {
 
   const { activeHeading, scrollToElement } = useScroll(
     headings,
-    'scroll-container',
+    scrollContainerId,
     offset,
   );
   const activeId = activeHeading?.id;
@@ -196,9 +202,14 @@ const DocAnchor = ({ headings }: DocAnchorProps) => {
             maxHeight: listMaxHeight,
             overflowY: 'auto',
             overflowX: 'hidden',
-            fontSize: 14,
+            fontSize: modern ? 13 : 14,
             color: 'text.tertiary',
             lineHeight: '24px',
+            ...(modern && {
+              borderLeft: '1px solid',
+              borderColor: 'divider',
+              pl: 2,
+            }),
             '&::-webkit-scrollbar': {
               display: 'none',
             },
