@@ -1481,6 +1481,22 @@
       "uploadFailed": "Video upload failed. Check the file format and size and try again.",
       "invalidUrl": "Enter a valid video file URL or Bilibili, YouTube, Vimeo link"
     },
+    "articleImport": {
+      "button": "Import article",
+      "dialogTitle": "Import external or WeChat article",
+      "tabUrl": "Import from URL",
+      "tabHtml": "Paste content",
+      "urlLabel": "Article URL",
+      "urlPlaceholder": "Enter a WeChat or external blog article URL",
+      "htmlLabel": "Paste WeChat or web content",
+      "htmlPlaceholder": "Copy and paste article content directly; hotlink-protected images will be rehosted and inline styles cleaned",
+      "confirm": "Import and clean",
+      "importing": "Importing and rehosting images...",
+      "success": "Article imported with {{imported}} images rehosted",
+      "partialSuccess": "Article imported: {{imported}} images rehosted, {{failed}} failed",
+      "emptyContent": "No article body was extracted. Try pasting the content directly.",
+      "failed": "Failed to import article. Check the URL or paste the content directly."
+    },
     "picker": {
       "title": "Link to page",
       "searchPlaceholder": "Search pages",

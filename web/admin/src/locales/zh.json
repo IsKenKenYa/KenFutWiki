@@ -1481,6 +1481,22 @@
       "uploadFailed": "视频上传失败，请检查文件大小与格式后重试",
       "invalidUrl": "请输入有效的视频直链或 Bilibili、YouTube、Vimeo 视频链接"
     },
+    "articleImport": {
+      "button": "导入文章",
+      "dialogTitle": "导入外部或微信文章",
+      "tabUrl": "链接导入",
+      "tabHtml": "粘贴内容导入",
+      "urlLabel": "文章链接",
+      "urlPlaceholder": "输入微信公众号文章或外部博客链接",
+      "htmlLabel": "粘贴微信或网页内容",
+      "htmlPlaceholder": "直接从微信或网页复制并粘贴正文，系统会自动转存防盗链图片并清理冗余样式",
+      "confirm": "导入并清理样式",
+      "importing": "正在导入并转存图片...",
+      "success": "文章已导入，已转存 {{imported}} 张图片",
+      "partialSuccess": "文章已导入，已转存 {{imported}} 张图片，{{failed}} 张图片转存失败",
+      "emptyContent": "未提取到有效正文内容，请改用粘贴内容导入",
+      "failed": "文章导入失败，请检查链接或改用粘贴内容导入"
+    },
     "picker": {
       "title": "链接到页面",
       "searchPlaceholder": "搜索页面",

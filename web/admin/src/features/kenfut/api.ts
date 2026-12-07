@@ -45,6 +45,30 @@ export const saveMetadata = (metadata: ContentMetadata, kb: string) =>
     `/contents/${encodeURIComponent(metadata.node_id)}`,
     { method: 'PUT', body: JSON.stringify({ ...metadata, kb_id: kb }) },
   );
+
+export type ImportArticleResult = {
+  title: string;
+  summary: string;
+  cover_url: string;
+  content: string;
+  content_type: string;
+  imported_images: number;
+  failed_images: string[];
+};
+
+export const importExternalArticle = (payload: {
+  kb_id: string;
+  url?: string;
+  html?: string;
+  format: 'markdown' | 'html';
+}) =>
+  kenfutRequest<ImportArticleResult>(
+    `/contents/import-article?kb_id=${encodeURIComponent(payload.kb_id)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
 export const getProducts = (kb: string, signal?: AbortSignal) =>
   kenfutRequest<{ items: Product[] }>(
     `/products?kb_id=${encodeURIComponent(kb)}`,

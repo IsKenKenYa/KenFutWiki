@@ -13,11 +13,15 @@ import (
 	"github.com/chaitin/panda-wiki/usecase"
 )
 
-type KenFutContentHandler struct{ usecase *usecase.KenFutContentUsecase }
+type KenFutContentHandler struct {
+	usecase     *usecase.KenFutContentUsecase
+	fileUsecase *usecase.FileUsecase
+}
 
-func NewKenFutContentHandler(e *echo.Echo, u *usecase.KenFutContentUsecase, auth middleware.AuthMiddleware) *KenFutContentHandler {
-	h := &KenFutContentHandler{usecase: u}
+func NewKenFutContentHandler(e *echo.Echo, u *usecase.KenFutContentUsecase, fileUsecase *usecase.FileUsecase, auth middleware.AuthMiddleware) *KenFutContentHandler {
+	h := &KenFutContentHandler{usecase: u, fileUsecase: fileUsecase}
 	group := e.Group("/api/kenfut/v1/contents", auth.Authorize, auth.ValidateKBUserPerm(consts.UserKBPermissionDocManage))
+	group.POST("/import-article", h.ImportArticle)
 	group.GET("/:node_id", h.Get)
 	group.PUT("/:node_id", h.Update)
 	return h
@@ -93,4 +97,36 @@ func (h *KenFutContentHandler) Update(c echo.Context) error {
 		return contentAdminError(c, err, http.StatusInternalServerError)
 	}
 	return c.JSON(http.StatusOK, domain.PWResponse{Success: true, Data: metadata})
+}
+
+// ImportArticle imports an external or WeChat article, rehosts hotlink-protected images, and cleans inline styles.
+//
+//	@Summary	Import external or WeChat article
+//	@Tags		kenfut_content
+//	@Security	bearerAuth
+//	@Param		kb_id	query		string							false	"Knowledge base"
+//	@Param		body	body		domain.KenFutImportArticleReq	true	"Import request"
+//	@Success	200		{object}	domain.PWResponse{data=domain.KenFutImportArticleResp}
+//	@Router		/api/kenfut/v1/contents/import-article [post]
+func (h *KenFutContentHandler) ImportArticle(c echo.Context) error {
+	var req domain.KenFutImportArticleReq
+	if err := c.Bind(&req); err != nil {
+		return contentAdminError(c, err, http.StatusBadRequest)
+	}
+	kbID := c.QueryParam("kb_id")
+	if kbID == "" {
+		kbID = req.KBID
+	}
+	if kbID == "" {
+		return c.JSON(http.StatusBadRequest, domain.PWResponse{Message: "kb_id is required"})
+	}
+	if req.KBID != "" && req.KBID != kbID {
+		return c.JSON(http.StatusBadRequest, domain.PWResponse{Message: "conflicting knowledge base"})
+	}
+	req.KBID = kbID
+	result, err := h.fileUsecase.ImportExternalArticle(c.Request().Context(), req)
+	if err != nil {
+		return contentAdminError(c, err, http.StatusBadRequest)
+	}
+	return c.JSON(http.StatusOK, domain.PWResponse{Success: true, Data: result})
 }

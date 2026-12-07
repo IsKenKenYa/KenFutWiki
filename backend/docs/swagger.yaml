@@ -2232,6 +2232,36 @@ definitions:
           type: string
         type: array
     type: object
+  domain.KenFutImportArticleReq:
+    properties:
+      format:
+        type: string
+      html:
+        type: string
+      kb_id:
+        type: string
+      url:
+        type: string
+    type: object
+  domain.KenFutImportArticleResp:
+    properties:
+      content:
+        type: string
+      content_type:
+        type: string
+      cover_url:
+        type: string
+      failed_images:
+        items:
+          type: string
+        type: array
+      imported_images:
+        type: integer
+      summary:
+        type: string
+      title:
+        type: string
+    type: object
   domain.KenFutLinkTarget:
     properties:
       node_id:
@@ -4706,6 +4736,34 @@ paths:
       security:
       - bearerAuth: []
       summary: Update content metadata draft
+      tags:
+      - kenfut_content
+  /api/kenfut/v1/contents/import-article:
+    post:
+      parameters:
+      - description: Knowledge base
+        in: query
+        name: kb_id
+        type: string
+      - description: Import request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/domain.KenFutImportArticleReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/domain.PWResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.KenFutImportArticleResp'
+              type: object
+      security:
+      - bearerAuth: []
+      summary: Import external or WeChat article
       tags:
       - kenfut_content
   /api/pro/v1/auth/group/create:

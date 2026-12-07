@@ -80,13 +80,15 @@ func createApp() (*App, error) {
 	webhookUsecase := usecase.NewWebhookUsecase(webhookRepository, logger)
 	nodeUsecase := usecase.NewNodeUsecase(nodeRepository, navRepository, appRepository, ragRepository, userRepository, knowledgeBaseRepository, llmUsecase, ragService, logger, modelRepository, authRepo, modelUsecase, webhookUsecase)
 	kenFutContentUsecase := usecase.NewKenFutContentUsecase(kenFutContentRepository, nodeUsecase, knowledgeBaseRepository)
+	clientHolder := s3.NewClientHolder(configConfig, systemSettingRepo, logger)
+	fileUsecase := usecase.NewFileUsecase(logger, clientHolder, configConfig, systemSettingRepo)
 	userAccessRepository := pg2.NewUserAccessRepository(db, logger)
 	apiTokenRepo := pg2.NewAPITokenRepo(db, logger, cacheCache)
 	authMiddleware, err := middleware.NewAuthMiddleware(configConfig, logger, userAccessRepository, apiTokenRepo)
 	if err != nil {
 		return nil, err
 	}
-	kenFutContentHandler := v1.NewKenFutContentHandler(echo, kenFutContentUsecase, authMiddleware)
+	kenFutContentHandler := v1.NewKenFutContentHandler(echo, kenFutContentUsecase, fileUsecase, authMiddleware)
 	kenFutIntegrationRepository := pg2.NewKenFutIntegrationRepository(db)
 	kenFutIntegrationUsecase := usecase.NewKenFutIntegrationUsecase(kenFutIntegrationRepository, kenFutContentUsecase)
 	kbRepo := cache2.NewKBRepo(cacheCache)
@@ -123,8 +125,6 @@ func createApp() (*App, error) {
 	}
 	appUsecase := usecase.NewAppUsecase(appRepository, authRepo, navRepository, nodeRepository, knowledgeBaseRepository, nodeUsecase, logger, configConfig, chatUsecase, cacheCache)
 	appHandler := v1.NewAppHandler(echo, baseHandler, logger, authMiddleware, appUsecase, modelUsecase, conversationUsecase, configConfig)
-	clientHolder := s3.NewClientHolder(configConfig, systemSettingRepo, logger)
-	fileUsecase := usecase.NewFileUsecase(logger, clientHolder, configConfig, systemSettingRepo)
 	fileHandler := v1.NewFileHandler(echo, baseHandler, logger, authMiddleware, configConfig, fileUsecase)
 	modelHandler := v1.NewModelHandler(echo, baseHandler, logger, authMiddleware, modelUsecase, llmUsecase)
 	storageUsecase := usecase.NewStorageUsecase(logger, configConfig, systemSettingRepo, clientHolder)

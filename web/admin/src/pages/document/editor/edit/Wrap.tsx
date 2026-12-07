@@ -1,4 +1,5 @@
 import { ContentMetadataButton } from '@/features/kenfut/ContentMetadataEditor';
+import EditorArticleImport from '@/features/kenfut/EditorArticleImport';
 import EditorPageLink from '@/features/kenfut/EditorPageLink';
 import EditorVideoInsert from '@/features/kenfut/EditorVideoInsert';
 import { uploadFile } from '@/api';
@@ -782,6 +783,10 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
                     markdownValue={nodeDetail?.content || ''}
                   />
                   <EditorVideoInsert
+                    editor={editorRef.editor}
+                    markdownRef={markdownEditorRef}
+                  />
+                  <EditorArticleImport
                     editor={editorRef.editor}
                     markdownRef={markdownEditorRef}
                   />

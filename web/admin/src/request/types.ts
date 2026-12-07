@@ -1236,6 +1236,23 @@ export interface DomainKenFutContentMetadata {
   tags?: string[];
 }
 
+export interface DomainKenFutImportArticleReq {
+  format?: string;
+  html?: string;
+  kb_id?: string;
+  url?: string;
+}
+
+export interface DomainKenFutImportArticleResp {
+  content?: string;
+  content_type?: string;
+  cover_url?: string;
+  failed_images?: string[];
+  imported_images?: number;
+  summary?: string;
+  title?: string;
+}
+
 export interface DomainKenFutLinkTarget {
   node_id?: string;
   page?: string;
@@ -2510,6 +2527,11 @@ export interface V1WechatAppInfoResp {
 export interface V1BlockWordRequest {
   block_words?: string[];
   kb_id: string;
+}
+
+export interface PostApiKenfutV1ContentsImportArticleParams {
+  /** Knowledge base */
+  kb_id?: string;
 }
 
 export interface GetApiKenfutV1ContentsNodeIdParams {

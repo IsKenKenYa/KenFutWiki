@@ -300,6 +300,10 @@ func (u *FileUsecase) AnyDocUploadFile(ctx context.Context, file *multipart.File
 }
 
 func (u *FileUsecase) UploadFileByUrl(ctx context.Context, kbID string, fileURL string) (string, error) {
+	return u.UploadFileByUrlWithReferer(ctx, kbID, fileURL, "")
+}
+
+func (u *FileUsecase) UploadFileByUrlWithReferer(ctx context.Context, kbID string, fileURL string, referer string) (string, error) {
 	downloadCtx, cancel := context.WithTimeout(ctx, remoteDownloadTimeout)
 	defer cancel()
 
@@ -312,6 +316,11 @@ func (u *FileUsecase) UploadFileByUrl(ctx context.Context, kbID string, fileURL 
 	req, err := http.NewRequestWithContext(downloadCtx, http.MethodGet, fileURL, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %w", err)
+	}
+	if referer != "" {
+		req.Header.Set("Referer", referer)
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+		req.Header.Set("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
 	}
 
 	client := u.httpClientForIPs(validatedIPs)

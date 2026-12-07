@@ -85,6 +85,23 @@ type KenFutContentRelease struct {
 
 func (KenFutContentRelease) TableName() string { return "kenfut_content_releases" }
 
+type KenFutImportArticleReq struct {
+	KBID   string `json:"kb_id"`
+	URL    string `json:"url"`
+	HTML   string `json:"html"`
+	Format string `json:"format"`
+}
+
+type KenFutImportArticleResp struct {
+	Title          string   `json:"title"`
+	Summary        string   `json:"summary"`
+	CoverURL       string   `json:"cover_url"`
+	Content        string   `json:"content"`
+	ContentType    string   `json:"content_type"`
+	ImportedImages int      `json:"imported_images"`
+	FailedImages   []string `json:"failed_images"`
+}
+
 type KenFutSlugAlias struct {
 	KBID   string `gorm:"primaryKey"`
 	Slug   string `gorm:"primaryKey"`

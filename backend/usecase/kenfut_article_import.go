@@ -1,0 +1,511 @@
+package usecase
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	htmltomarkdown "github.com/JohannesKaufmann/html-to-markdown/v2"
+	"github.com/microcosm-cc/bluemonday"
+	"golang.org/x/net/html"
+
+	"github.com/chaitin/panda-wiki/domain"
+	"github.com/chaitin/panda-wiki/utils"
+)
+
+const (
+	articleFetchTimeout     = 20 * time.Second
+	maxArticleHTMLSize      = 5 * 1024 * 1024
+	maxImportImageWorkers   = 4
+	articleImportUserAgent  = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	wechatDefaultRefererURL = "https://mp.weixin.qq.com/"
+)
+
+type remoteImageUploader func(ctx context.Context, kbID, imageURL, referer string) (string, error)
+
+// ImportExternalArticle 抓取或解析外部/微信文章 HTML，转存防盗链图片并清洗冗余样式。
+func (u *FileUsecase) ImportExternalArticle(ctx context.Context, req domain.KenFutImportArticleReq) (*domain.KenFutImportArticleResp, error) {
+	kbID := strings.TrimSpace(req.KBID)
+	if kbID == "" {
+		return nil, errors.New("kb_id is required")
+	}
+	rawURL := strings.TrimSpace(req.URL)
+	rawHTML := strings.TrimSpace(req.HTML)
+	if rawURL == "" && rawHTML == "" {
+		return nil, errors.New("url or html is required")
+	}
+
+	format := strings.ToLower(strings.TrimSpace(req.Format))
+	if format == "" {
+		format = "markdown"
+	}
+	if format != "markdown" && format != "html" {
+		return nil, fmt.Errorf("unsupported format: %s", format)
+	}
+
+	if rawHTML == "" {
+		fetched, err := u.fetchExternalArticleHTML(ctx, rawURL)
+		if err != nil {
+			return nil, err
+		}
+		rawHTML = fetched
+	}
+
+	return processExternalArticleHTML(ctx, kbID, rawURL, rawHTML, format, u.UploadFileByUrlWithReferer)
+}
+
+func (u *FileUsecase) fetchExternalArticleHTML(ctx context.Context, targetURL string) (string, error) {
+	fetchCtx, cancel := context.WithTimeout(ctx, articleFetchTimeout)
+	defer cancel()
+
+	validatedIPs, err := utils.ResolveURLForSSRFWithContext(fetchCtx, targetURL)
+	if err != nil {
+		return "", fmt.Errorf("invalid article url: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, targetURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to create article request: %w", err)
+	}
+	req.Header.Set("User-Agent", articleImportUserAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+
+	client := u.httpClientForIPs(validatedIPs)
+	defer client.CloseIdleConnections()
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to fetch article: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return "", errors.New("article url redirect is not allowed")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("failed to fetch article, status: %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxArticleHTMLSize+1))
+	if err != nil {
+		return "", fmt.Errorf("failed to read article body: %w", err)
+	}
+	if len(body) > maxArticleHTMLSize {
+		return "", fmt.Errorf("article body exceeds limit of %d bytes", maxArticleHTMLSize)
+	}
+	return string(body), nil
+}
+
+func processExternalArticleHTML(
+	ctx context.Context,
+	kbID string,
+	sourceURL string,
+	rawHTML string,
+	format string,
+	upload remoteImageUploader,
+) (*domain.KenFutImportArticleResp, error) {
+	doc, err := html.Parse(strings.NewReader(rawHTML))
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse article html: %w", err)
+	}
+
+	baseURL, _ := url.Parse(sourceURL)
+	title := extractArticleTitle(doc)
+	summary := extractArticleSummary(doc)
+	coverCandidate := resolveArticleURL(baseURL, extractArticleCover(doc))
+
+	contentRoot := findArticleContentRoot(doc)
+	if contentRoot == nil {
+		return nil, errors.New("article content is empty")
+	}
+
+	stripNoiseNodes(contentRoot)
+
+	// 收集需要转存的远程图片（包含封面与正文图片），去重后并发转存。
+	imageURLs := collectRemoteImageURLs(contentRoot, baseURL)
+	if coverCandidate != "" && isRemoteHTTPURL(coverCandidate) {
+		imageURLs = appendUniqueString(imageURLs, coverCandidate)
+	}
+
+	uploadedMap, failedImages := rehostArticleImages(ctx, kbID, sourceURL, imageURLs, upload)
+	rewriteImageNodes(contentRoot, baseURL, uploadedMap)
+
+	var buf bytes.Buffer
+	for child := contentRoot.FirstChild; child != nil; child = child.NextSibling {
+		if err := html.Render(&buf, child); err != nil {
+			return nil, fmt.Errorf("failed to render cleaned html: %w", err)
+		}
+	}
+
+	cleanedHTML := strings.TrimSpace(articleSanitizePolicy().Sanitize(buf.String()))
+	content := cleanedHTML
+	contentType := "html"
+	if format == "markdown" {
+		md, err := htmltomarkdown.ConvertString(cleanedHTML)
+		if err != nil {
+			return nil, fmt.Errorf("failed to convert article to markdown: %w", err)
+		}
+		content = strings.TrimSpace(md)
+		contentType = "md"
+	}
+
+	coverURL := coverCandidate
+	if localized, ok := uploadedMap[coverCandidate]; ok {
+		coverURL = localized
+	}
+
+	return &domain.KenFutImportArticleResp{
+		Title:          title,
+		Summary:        summary,
+		CoverURL:       coverURL,
+		Content:        content,
+		ContentType:    contentType,
+		ImportedImages: len(uploadedMap),
+		FailedImages:   failedImages,
+	}, nil
+}
+
+func articleSanitizePolicy() *bluemonday.Policy {
+	p := bluemonday.NewPolicy()
+	p.AllowElements(
+		"h1", "h2", "h3", "h4", "h5", "h6",
+		"p", "br", "hr", "blockquote", "pre", "code",
+		"strong", "b", "em", "i", "u", "s", "del",
+		"ul", "ol", "li",
+		"table", "thead", "tbody", "tfoot", "tr", "th", "td",
+		"figure", "figcaption",
+	)
+	p.AllowAttrs("href", "title").OnElements("a")
+	p.AllowURLSchemes("http", "https", "mailto")
+	p.AllowRelativeURLs(true)
+	p.AllowAttrs("src", "alt", "title").OnElements("img")
+	p.AllowAttrs("src", "poster", "controls", "playsinline", "preload").OnElements("video")
+	p.AllowAttrs("src", "type").OnElements("source")
+	return p
+}
+
+func extractArticleTitle(root *html.Node) string {
+	if node := findElementByID(root, "activity-name"); node != nil {
+		if text := collapseWhitespace(extractText(node)); text != "" {
+			return text
+		}
+	}
+	if meta := findMetaContent(root, "property", "og:title"); meta != "" {
+		return collapseWhitespace(meta)
+	}
+	if h1 := findFirstElement(root, "h1"); h1 != nil {
+		if text := collapseWhitespace(extractText(h1)); text != "" {
+			return text
+		}
+	}
+	if title := findFirstElement(root, "title"); title != nil {
+		return collapseWhitespace(extractText(title))
+	}
+	return ""
+}
+
+func extractArticleSummary(root *html.Node) string {
+	if meta := findMetaContent(root, "property", "og:description"); meta != "" {
+		return collapseWhitespace(meta)
+	}
+	if meta := findMetaContent(root, "name", "description"); meta != "" {
+		return collapseWhitespace(meta)
+	}
+	return ""
+}
+
+func extractArticleCover(root *html.Node) string {
+	if meta := findMetaContent(root, "property", "og:image"); meta != "" {
+		return strings.TrimSpace(meta)
+	}
+	return ""
+}
+
+func findArticleContentRoot(root *html.Node) *html.Node {
+	if wx := findElementByID(root, "js_content"); wx != nil {
+		return wx
+	}
+	if article := findFirstElement(root, "article"); article != nil {
+		return article
+	}
+	if mainEl := findFirstElement(root, "main"); mainEl != nil {
+		return mainEl
+	}
+	if body := findFirstElement(root, "body"); body != nil {
+		return body
+	}
+	return root
+}
+
+func stripNoiseNodes(node *html.Node) {
+	for child := node.FirstChild; child != nil; {
+		next := child.NextSibling
+		if child.Type == html.CommentNode {
+			node.RemoveChild(child)
+			child = next
+			continue
+		}
+		if child.Type == html.ElementNode {
+			tag := strings.ToLower(child.Data)
+			if tag == "script" || tag == "style" || tag == "noscript" || tag == "svg" || tag == "form" || tag == "button" {
+				node.RemoveChild(child)
+				child = next
+				continue
+			}
+			style := strings.ToLower(strings.ReplaceAll(getAttr(child, "style"), " ", ""))
+			if strings.Contains(style, "display:none") || strings.Contains(style, "visibility:hidden") {
+				node.RemoveChild(child)
+				child = next
+				continue
+			}
+			id := strings.ToLower(getAttr(child, "id"))
+			if id == "js_pc_qr_code" || id == "js_tags" || id == "content_bottom_area" {
+				node.RemoveChild(child)
+				child = next
+				continue
+			}
+		}
+		stripNoiseNodes(child)
+		child = next
+	}
+}
+
+func collectRemoteImageURLs(root *html.Node, baseURL *url.URL) []string {
+	var result []string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && strings.EqualFold(n.Data, "img") {
+			raw := preferredImageSource(n)
+			resolved := resolveArticleURL(baseURL, raw)
+			if isRemoteHTTPURL(resolved) {
+				result = appendUniqueString(result, resolved)
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return result
+}
+
+func rewriteImageNodes(root *html.Node, baseURL *url.URL, uploaded map[string]string) {
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && strings.EqualFold(n.Data, "img") {
+			raw := preferredImageSource(n)
+			resolved := resolveArticleURL(baseURL, raw)
+			finalSrc := resolved
+			if localized, ok := uploaded[resolved]; ok {
+				finalSrc = localized
+			}
+			alt := strings.TrimSpace(getAttr(n, "alt"))
+			title := strings.TrimSpace(getAttr(n, "title"))
+			n.Attr = []html.Attribute{{Key: "src", Val: finalSrc}}
+			if alt != "" {
+				n.Attr = append(n.Attr, html.Attribute{Key: "alt", Val: alt})
+			}
+			if title != "" {
+				n.Attr = append(n.Attr, html.Attribute{Key: "title", Val: title})
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+}
+
+func rehostArticleImages(
+	ctx context.Context,
+	kbID string,
+	sourceURL string,
+	imageURLs []string,
+	upload remoteImageUploader,
+) (map[string]string, []string) {
+	uploaded := make(map[string]string, len(imageURLs))
+	failed := []string{}
+	if len(imageURLs) == 0 || upload == nil {
+		return uploaded, failed
+	}
+
+	sem := make(chan struct{}, maxImportImageWorkers)
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+
+	for _, imgURL := range imageURLs {
+		wg.Add(1)
+		go func(target string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			referer := imageRefererForURL(target, sourceURL)
+			key, err := upload(ctx, kbID, target, referer)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				failed = append(failed, target)
+				return
+			}
+			uploaded[target] = "/static-file/" + strings.TrimPrefix(key, "/")
+		}(imgURL)
+	}
+	wg.Wait()
+	return uploaded, failed
+}
+
+func imageRefererForURL(imageURL, sourceURL string) string {
+	parsed, err := url.Parse(imageURL)
+	if err == nil {
+		host := strings.ToLower(parsed.Hostname())
+		if strings.HasSuffix(host, "qpic.cn") || strings.HasSuffix(host, "qlogo.cn") || strings.HasSuffix(host, "weixin.qq.com") {
+			return wechatDefaultRefererURL
+		}
+	}
+	if sourceURL != "" {
+		return sourceURL
+	}
+	return ""
+}
+
+func preferredImageSource(img *html.Node) string {
+	for _, key := range []string{"data-src", "data-original", "data-actualsrc", "src"} {
+		if val := strings.TrimSpace(getAttr(img, key)); val != "" && !strings.HasPrefix(strings.ToLower(val), "data:") {
+			return val
+		}
+	}
+	return ""
+}
+
+func resolveArticleURL(baseURL *url.URL, raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if strings.HasPrefix(trimmed, "//") {
+		return "https:" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return trimmed
+	}
+	if parsed.IsAbs() {
+		return parsed.String()
+	}
+	if baseURL != nil {
+		return baseURL.ResolveReference(parsed).String()
+	}
+	return trimmed
+}
+
+func isRemoteHTTPURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	return (scheme == "http" || scheme == "https") && parsed.Host != ""
+}
+
+func findElementByID(root *html.Node, id string) *html.Node {
+	var found *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if found != nil {
+			return
+		}
+		if n.Type == html.ElementNode && getAttr(n, "id") == id {
+			found = n
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+func findFirstElement(root *html.Node, tag string) *html.Node {
+	var found *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if found != nil {
+			return
+		}
+		if n.Type == html.ElementNode && strings.EqualFold(n.Data, tag) {
+			found = n
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+func findMetaContent(root *html.Node, attrKey, attrVal string) string {
+	var found string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if found != "" {
+			return
+		}
+		if n.Type == html.ElementNode && strings.EqualFold(n.Data, "meta") && strings.EqualFold(getAttr(n, attrKey), attrVal) {
+			found = strings.TrimSpace(getAttr(n, "content"))
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+func extractText(node *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.TextNode {
+			b.WriteString(n.Data)
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(node)
+	return b.String()
+}
+
+func getAttr(node *html.Node, key string) string {
+	for _, a := range node.Attr {
+		if strings.EqualFold(a.Key, key) {
+			return a.Val
+		}
+	}
+	return ""
+}
+
+func collapseWhitespace(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func appendUniqueString(items []string, val string) []string {
+	for _, item := range items {
+		if item == val {
+			return items
+		}
+	}
+	return append(items, val)
+}

@@ -13,10 +13,46 @@
 import httpRequest, { ContentType, RequestParams } from "./httpClient";
 import {
   DomainKenFutContentMetadata,
+  DomainKenFutImportArticleReq,
+  DomainKenFutImportArticleResp,
   DomainPWResponse,
   GetApiKenfutV1ContentsNodeIdParams,
+  PostApiKenfutV1ContentsImportArticleParams,
   PutApiKenfutV1ContentsNodeIdParams,
 } from "./types";
+
+/**
+ * No description
+ *
+ * @tags kenfut_content
+ * @name PostApiKenfutV1ContentsImportArticle
+ * @summary Import external or WeChat article
+ * @request POST:/api/kenfut/v1/contents/import-article
+ * @secure
+ * @response `200` `(DomainPWResponse & {
+    data?: DomainKenFutImportArticleResp,
+
+})` OK
+ */
+
+export const postApiKenfutV1ContentsImportArticle = (
+  query: PostApiKenfutV1ContentsImportArticleParams,
+  body: DomainKenFutImportArticleReq,
+  params: RequestParams = {},
+) =>
+  httpRequest<
+    DomainPWResponse & {
+      data?: DomainKenFutImportArticleResp;
+    }
+  >({
+    path: `/api/kenfut/v1/contents/import-article`,
+    method: "POST",
+    query: query,
+    body: body,
+    secure: true,
+    type: ContentType.Json,
+    ...params,
+  });
 
 /**
  * No description
