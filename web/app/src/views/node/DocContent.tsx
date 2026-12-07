@@ -242,6 +242,18 @@ const DocContent = ({
               docStyle={docStyle}
               contentDistinction={contentDistinction}
             />
+            {info?.meta?.summary && (
+              <Box
+                sx={{
+                  mt: 1,
+                  color: 'text.secondary',
+                  fontSize: 15,
+                  lineHeight: 1.8,
+                }}
+              >
+                {info.meta.summary}
+              </Box>
+            )}
           </Box>
           <Box
             component='img'
@@ -290,7 +302,7 @@ const DocContent = ({
         </>
       )}
 
-      {info?.meta?.summary && (
+      {info?.meta?.summary && !isMagazineSplit && (
         <Box
           sx={{
             mb: 6,
@@ -315,16 +327,20 @@ const DocContent = ({
         className='editor-container'
         sx={{
           mt: 6,
-          ...(articleLayout &&
-            blogDetailStyle === 'narrow' && {
-              fontSize: 16.5,
-              lineHeight: 1.9,
-            }),
           ...(isMagazineSplit && {
             maxWidth: 780,
             mx: 'auto',
           }),
           '.tiptap.ProseMirror': {
+            ...(articleLayout &&
+              blogDetailStyle === 'narrow' && {
+                fontSize: '17px',
+                lineHeight: 1.9,
+                '& p': {
+                  fontSize: '17px',
+                  lineHeight: 1.9,
+                },
+              }),
             video: {
               width: '100%',
               maxWidth: '100%',

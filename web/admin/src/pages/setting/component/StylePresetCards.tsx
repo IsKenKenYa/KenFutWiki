@@ -4,7 +4,16 @@ import type {
   ContentDistinction,
   DocStyle,
 } from '@/api/type';
-import { Box, Radio, Stack, Tab, Tabs, Typography, alpha } from '@mui/material';
+import {
+  Box,
+  Radio,
+  RadioGroup,
+  Stack,
+  Tab,
+  Tabs,
+  Typography,
+  alpha,
+} from '@mui/material';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -27,7 +36,9 @@ export function StyleOptionGrid<T extends string>({
   compact?: boolean;
 }) {
   return (
-    <Box
+    <RadioGroup
+      value={value}
+      onChange={event => onChange(event.target.value as T)}
       sx={{
         display: 'grid',
         gridTemplateColumns: compact
@@ -42,16 +53,9 @@ export function StyleOptionGrid<T extends string>({
         return (
           <Box
             key={option.value}
-            role='button'
-            tabIndex={0}
-            onClick={() => onChange(option.value)}
-            onKeyDown={event => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onChange(option.value);
-              }
-            }}
+            component='label'
             sx={theme => ({
+              display: 'block',
               p: 1.25,
               borderRadius: 2,
               border: '1.5px solid',
@@ -66,6 +70,10 @@ export function StyleOptionGrid<T extends string>({
                 borderColor: selected
                   ? 'primary.main'
                   : alpha(theme.palette.primary.main, 0.45),
+              },
+              '&:focus-within': {
+                outline: `2px solid ${alpha(theme.palette.primary.main, 0.35)}`,
+                outlineOffset: 1,
               },
             })}
           >
@@ -89,8 +97,8 @@ export function StyleOptionGrid<T extends string>({
             <Stack direction='row' alignItems='center' spacing={0.5}>
               <Radio
                 size='small'
+                value={option.value}
                 checked={selected}
-                tabIndex={-1}
                 sx={{ p: 0.25 }}
               />
               <Typography variant='body2' sx={{ fontWeight: 600 }}>
@@ -112,7 +120,7 @@ export function StyleOptionGrid<T extends string>({
           </Box>
         );
       })}
-    </Box>
+    </RadioGroup>
   );
 }
 
@@ -217,10 +225,10 @@ export function BlogDetailWireframe({
   if (style === 'hero') {
     return (
       <svg width='100%' height='100%' viewBox='0 0 140 56' fill='none'>
-        <rect x='4' y='3' width='132' height='24' rx='3' fill='#94A3B8' />
-        <rect x='24' y='32' width='76' height='5' rx='2' fill='#64748B' />
-        <rect x='24' y='41' width='92' height='3.5' rx='1.5' fill='#CBD5E1' />
-        <rect x='24' y='48' width='80' height='3.5' rx='1.5' fill='#CBD5E1' />
+        <rect x='14' y='4' width='80' height='5' rx='2' fill='#64748B' />
+        <rect x='4' y='13' width='132' height='24' rx='3' fill='#94A3B8' />
+        <rect x='14' y='42' width='112' height='3.5' rx='1.5' fill='#CBD5E1' />
+        <rect x='14' y='49' width='92' height='3.5' rx='1.5' fill='#CBD5E1' />
       </svg>
     );
   }
@@ -497,11 +505,11 @@ export function LiveStylePreview({
                   sx={{
                     p: contentDistinction === 'strong' ? 1 : 0.5,
                     borderRadius: 1.5,
-                    border:
+                    border: '1px solid',
+                    borderColor:
                       contentDistinction === 'strong'
-                        ? '1px solid'
-                        : '1px solid transparent',
-                    borderColor: 'divider',
+                        ? 'divider'
+                        : 'transparent',
                     display: blogListStyle === 'list' ? 'flex' : 'block',
                     gap: 1.25,
                     alignItems: 'center',
