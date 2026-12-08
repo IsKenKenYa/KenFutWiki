@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -23,9 +24,11 @@ func NewKenFutContentUsecase(repo *pg.KenFutContentRepository, nodes *NodeUsecas
 	return &KenFutContentUsecase{repo: repo, nodes: nodes, kb: kb}
 }
 
+var ErrInvalidAdminContentQuery = errors.New("invalid content query")
+
 func (u *KenFutContentUsecase) ListAdminDrafts(ctx context.Context, req domain.KenFutAdminContentListReq) (*domain.KenFutAdminContentListResp, error) {
 	if strings.TrimSpace(req.KBID) == "" {
-		return nil, fmt.Errorf("kb_id is required")
+		return nil, fmt.Errorf("%w: kb_id is required", ErrInvalidAdminContentQuery)
 	}
 	if req.Page < 1 {
 		req.Page = 1
@@ -39,10 +42,10 @@ func (u *KenFutContentUsecase) ListAdminDrafts(ctx context.Context, req domain.K
 	switch req.Channel {
 	case "", "all", "article", "only_article", "both", "docs":
 	default:
-		return nil, fmt.Errorf("invalid channel")
+		return nil, fmt.Errorf("%w: invalid channel", ErrInvalidAdminContentQuery)
 	}
 	if len([]rune(req.Query)) > 200 {
-		return nil, fmt.Errorf("search query is too long")
+		return nil, fmt.Errorf("%w: search query is too long", ErrInvalidAdminContentQuery)
 	}
 	rows, total, categories, err := u.repo.ListAdminDrafts(ctx, req)
 	if err != nil {

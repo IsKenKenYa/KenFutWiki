@@ -78,7 +78,10 @@ func (h *KenFutContentHandler) List(c echo.Context) error {
 		PageSize: pageSize,
 	})
 	if err != nil {
-		return contentAdminError(c, err, http.StatusBadRequest)
+		if errors.Is(err, usecase.ErrInvalidAdminContentQuery) {
+			return contentAdminError(c, err, http.StatusBadRequest)
+		}
+		return contentAdminError(c, err, http.StatusInternalServerError)
 	}
 	return c.JSON(http.StatusOK, domain.PWResponse{Success: true, Data: resp})
 }

@@ -1,7 +1,7 @@
 import Card from '@/components/Card';
-import { postApiV1KnowledgeBaseRelease } from '@/request/KnowledgeBase';
+import VersionPublish from '@/pages/release/components/VersionPublish';
 import { getApiV1NavList } from '@/request/Nav';
-import { postApiV1Node } from '@/request/Node';
+import { postApiV1Node, postApiV1NodeAction } from '@/request/Node';
 import { DomainNodeStatus, type V1NavListResp } from '@/request/types';
 import { useAppSelector } from '@/store';
 import { message } from '@ctzhian/ui';
@@ -29,7 +29,7 @@ import {
   Typography,
 } from '@mui/material';
 import dayjs from 'dayjs';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import ContentMetadataEditor from './ContentMetadataEditor';
@@ -37,13 +37,15 @@ import { listAdminContents, saveMetadata, type AdminContentItem } from './api';
 import type { ContentMetadata } from './types';
 
 function defaultArticleSlug(title: string, nodeID: string): string {
+  const suffix = nodeID.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
   const cleaned = title
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 64);
-  return cleaned || nodeID;
+    .slice(0, 48);
+  if (!cleaned) return nodeID;
+  return suffix ? `${cleaned}-${suffix}` : nodeID;
 }
 
 export default function Articles() {
@@ -55,6 +57,7 @@ export default function Articles() {
   const [categories, setCategories] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [refreshTick, setRefreshTick] = useState(0);
   const pageSize = 20;
 
   const [query, setQuery] = useState('');
@@ -67,7 +70,7 @@ export default function Articles() {
   const [error, setError] = useState('');
 
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
-  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [publishOpen, setPublishOpen] = useState(false);
 
   // 新建文章弹窗状态
   const [createOpen, setCreateOpen] = useState(false);
@@ -79,44 +82,54 @@ export default function Articles() {
   const [navList, setNavList] = useState<V1NavListResp[]>([]);
   const [creating, setCreating] = useState(false);
 
-  const loadArticles = useCallback(
-    async (signal?: AbortSignal) => {
-      if (!kb_id) return;
-      setLoading(true);
-      setError('');
-      try {
-        const res = await listAdminContents(
-          {
-            kb_id,
-            channel,
-            q: query,
-            category: category || undefined,
-            featured: onlyFeatured || undefined,
-            page,
-            page_size: pageSize,
-          },
-          signal,
-        );
-        setItems(res.items || []);
-        setTotal(res.total || 0);
+  // 切换知识库时清空与原知识库绑定的目录与筛选状态
+  useEffect(() => {
+    setCreateNavId('');
+    setNavList([]);
+    setCategory('');
+    setPage(1);
+  }, [kb_id]);
+
+  useEffect(() => {
+    if (!kb_id) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    listAdminContents(
+      {
+        kb_id,
+        channel,
+        q: query,
+        category: category || undefined,
+        featured: onlyFeatured || undefined,
+        page,
+        page_size: pageSize,
+      },
+      controller.signal,
+    )
+      .then(res => {
+        if (controller.signal.aborted) return;
+        const nextItems = res.items || [];
+        const nextTotal = res.total || 0;
+        if (nextItems.length === 0 && nextTotal > 0 && page > 1) {
+          setPage(Math.max(1, Math.ceil(nextTotal / pageSize)));
+          return;
+        }
+        setItems(nextItems);
+        setTotal(nextTotal);
         setCategories(res.categories || []);
-      } catch (err) {
-        if (signal?.aborted) return;
+      })
+      .catch(err => {
+        if (controller.signal.aborted) return;
         setError(
           err instanceof Error ? err.message : t('kenfut.articles.loadFailed'),
         );
-      } finally {
-        if (!signal?.aborted) setLoading(false);
-      }
-    },
-    [kb_id, channel, query, category, onlyFeatured, page, t],
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadArticles(controller.signal);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
-  }, [loadArticles]);
+  }, [kb_id, channel, query, category, onlyFeatured, page, refreshTick, t]);
 
   const openCreateDialog = async () => {
     if (!kb_id) return;
@@ -127,22 +140,25 @@ export default function Articles() {
         ? res
         : (res as unknown as { data?: V1NavListResp[] })?.data || [];
       setNavList(list);
-      if (list.length > 0 && !createNavId) {
-        setCreateNavId(list[0].id || '');
-      }
+      setCreateNavId(prev =>
+        list.some(nav => nav.id === prev) ? prev : list[0]?.id || '',
+      );
     } catch {
       setNavList([]);
+      setCreateNavId('');
     }
   };
 
   const handleCreateArticle = async () => {
     if (!kb_id || !createName.trim()) return;
-    const navId = createNavId || navList[0]?.id || '';
+    const validNav = navList.find(nav => nav.id === createNavId) || navList[0];
+    const navId = validNav?.id || '';
     if (!navId) {
       message.error(t('kenfut.articles.noNavError'));
       return;
     }
     setCreating(true);
+    let createdNodeID = '';
     try {
       const created = await postApiV1Node({
         kb_id,
@@ -152,17 +168,17 @@ export default function Articles() {
         type: 2,
         content_type: createContentType,
       });
-      const nodeID =
+      createdNodeID =
         (created as unknown as { id?: string; data?: { id?: string } })?.id ||
         (created as unknown as { data?: { id?: string } })?.data?.id ||
         '';
-      if (!nodeID) {
+      if (!createdNodeID) {
         throw new Error(t('kenfut.articles.createFailed'));
       }
       const metadata: ContentMetadata = {
-        node_id: nodeID,
+        node_id: createdNodeID,
         channel: 'article',
-        slug: defaultArticleSlug(createName, nodeID),
+        slug: defaultArticleSlug(createName, createdNodeID),
         cover_url: '',
         author_name: '',
         author_avatar: '',
@@ -179,35 +195,20 @@ export default function Articles() {
       message.success(t('doc.createArticleSuccess'));
       setCreateName('');
       setCreateOpen(false);
-      navigate(`/doc/editor/${nodeID}`);
+      navigate(`/doc/editor/${createdNodeID}`);
     } catch (err) {
+      if (createdNodeID) {
+        await postApiV1NodeAction({
+          kb_id,
+          action: 'delete',
+          ids: [createdNodeID],
+        }).catch(() => undefined);
+      }
       message.error(
         err instanceof Error ? err.message : t('kenfut.articles.createFailed'),
       );
     } finally {
       setCreating(false);
-    }
-  };
-
-  const handlePublishSingle = async (item: AdminContentItem) => {
-    if (!kb_id) return;
-    setPublishingId(item.node_id);
-    try {
-      const now = dayjs().format('YYYY-MM-DD HH:mm:ss');
-      await postApiV1KnowledgeBaseRelease({
-        kb_id,
-        node_ids: [item.node_id],
-        tag: `article-${dayjs().format('YYYYMMDD-HHmmss')}`,
-        message: `${item.title} (${now})`,
-      });
-      message.success(t('kenfut.articles.publishSuccess'));
-      await loadArticles();
-    } catch (err) {
-      message.error(
-        err instanceof Error ? err.message : t('kenfut.articles.publishFailed'),
-      );
-    } finally {
-      setPublishingId(null);
     }
   };
 
@@ -481,8 +482,7 @@ export default function Articles() {
                           <Button
                             size='small'
                             variant='outlined'
-                            disabled={publishingId === item.node_id}
-                            onClick={() => void handlePublishSingle(item)}
+                            onClick={() => setPublishOpen(true)}
                           >
                             {t('kenfut.articles.publishNow')}
                           </Button>
@@ -513,9 +513,15 @@ export default function Articles() {
           nodeId={editingNodeId}
           open={!!editingNodeId}
           onClose={() => setEditingNodeId(null)}
-          onSaved={() => void loadArticles()}
+          onSaved={() => setRefreshTick(v => v + 1)}
         />
       )}
+
+      <VersionPublish
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        refresh={() => setRefreshTick(v => v + 1)}
+      />
 
       <Dialog
         open={createOpen}

@@ -128,8 +128,8 @@ func (r *KenFutContentRepository) ListAdminDrafts(ctx context.Context, req domai
 	}
 
 	if q := strings.TrimSpace(req.Query); q != "" {
-		like := "%" + q + "%"
-		base = base.Where("(n.name ILIKE ? OR COALESCE(d.metadata->>'slug', '') ILIKE ? OR COALESCE(d.metadata->>'category', '') ILIKE ?)", like, like, like)
+		like := "%" + escapeContentPattern(q) + "%"
+		base = base.Where("(n.name ILIKE ? ESCAPE E'\\\\' OR COALESCE(d.metadata->>'slug', '') ILIKE ? ESCAPE E'\\\\' OR COALESCE(d.metadata->>'category', '') ILIKE ? ESCAPE E'\\\\')", like, like, like)
 	}
 	if cat := strings.TrimSpace(req.Category); cat != "" {
 		base = base.Where("COALESCE(d.metadata->>'category', '') = ?", cat)
