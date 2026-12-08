@@ -153,6 +153,9 @@ const Release = () => {
           </Button>
         </Stack>
       </Stack>
+      <Box sx={{ px: 2, pb: 1.5, fontSize: 13, color: 'text.secondary' }}>
+        {t('release.pageHint')}
+      </Box>
       <Table
         columns={columns}
         dataSource={data}

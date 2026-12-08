@@ -52,6 +52,12 @@ const router = [
         ),
       },
       {
+        path: '/articles',
+        element: createElement(
+          LazyLoadable(lazy(() => import('./features/kenfut/Articles'))),
+        ),
+      },
+      {
         path: '/setting',
         element: createElement(
           LazyLoadable(lazy(() => import('./pages/setting'))),

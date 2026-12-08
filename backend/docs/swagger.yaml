@@ -2095,6 +2095,72 @@ definitions:
       tag:
         type: string
     type: object
+  domain.KenFutAdminContentItem:
+    properties:
+      article_style:
+        type: string
+      author_avatar:
+        type: string
+      author_name:
+        type: string
+      category:
+        type: string
+      channel:
+        type: string
+      content_type:
+        type: string
+      cover_url:
+        type: string
+      ctas:
+        items:
+          $ref: '#/definitions/domain.KenFutCTA'
+        type: array
+      display_date:
+        type: string
+      featured:
+        type: boolean
+      featured_order:
+        type: integer
+      lang:
+        type: string
+      nav_id:
+        type: string
+      node_id:
+        type: string
+      related_node_ids:
+        items:
+          type: string
+        type: array
+      slug:
+        type: string
+      status:
+        $ref: '#/definitions/domain.NodeStatus'
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  domain.KenFutAdminContentListResp:
+    properties:
+      categories:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/domain.KenFutAdminContentItem'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
   domain.KenFutCTA:
     properties:
       id:
@@ -4681,6 +4747,53 @@ info:
   title: panda-wiki API
   version: "1.0"
 paths:
+  /api/kenfut/v1/contents:
+    get:
+      parameters:
+      - description: Knowledge base
+        in: query
+        name: kb_id
+        required: true
+        type: string
+      - description: 'Channel filter: article, only_article, both, docs, all'
+        in: query
+        name: channel
+        type: string
+      - description: Search query
+        in: query
+        name: q
+        type: string
+      - description: Category filter
+        in: query
+        name: category
+        type: string
+      - description: Featured filter
+        in: query
+        name: featured
+        type: boolean
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: page_size
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/domain.PWResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.KenFutAdminContentListResp'
+              type: object
+      security:
+      - bearerAuth: []
+      summary: List content drafts for admin
+      tags:
+      - kenfut_content
   /api/kenfut/v1/contents/{node_id}:
     get:
       parameters:

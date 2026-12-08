@@ -86,6 +86,34 @@ type KenFutContentRelease struct {
 
 func (KenFutContentRelease) TableName() string { return "kenfut_content_releases" }
 
+type KenFutAdminContentListReq struct {
+	KBID     string `json:"kb_id"`
+	Channel  string `json:"channel"`
+	Query    string `json:"q"`
+	Category string `json:"category"`
+	Featured bool   `json:"featured"`
+	Page     int    `json:"page"`
+	PageSize int    `json:"page_size"`
+}
+
+type KenFutAdminContentItem struct {
+	KenFutContentMetadata
+	NavID       string     `json:"nav_id"`
+	Title       string     `json:"title"`
+	Status      NodeStatus `json:"status"`
+	ContentType string     `json:"content_type"`
+	Lang        string     `json:"lang"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+type KenFutAdminContentListResp struct {
+	Items      []KenFutAdminContentItem `json:"items"`
+	Total      int64                    `json:"total"`
+	Page       int                      `json:"page"`
+	PageSize   int                      `json:"page_size"`
+	Categories []string                 `json:"categories"`
+}
+
 type KenFutImportArticleReq struct {
 	KBID   string `json:"kb_id"`
 	URL    string `json:"url"`

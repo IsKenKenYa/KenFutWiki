@@ -12,13 +12,45 @@
 
 import httpRequest, { ContentType, RequestParams } from "./httpClient";
 import {
+  DomainKenFutAdminContentListResp,
   DomainKenFutContentMetadata,
   DomainKenFutImportArticleReq,
   DomainKenFutImportArticleResp,
   DomainPWResponse,
   GetApiKenfutV1ContentsNodeIdParams,
+  GetApiKenfutV1ContentsParams,
   PutApiKenfutV1ContentsNodeIdParams,
 } from "./types";
+
+/**
+ * No description
+ *
+ * @tags kenfut_content
+ * @name GetApiKenfutV1Contents
+ * @summary List content drafts for admin
+ * @request GET:/api/kenfut/v1/contents
+ * @secure
+ * @response `200` `(DomainPWResponse & {
+    data?: DomainKenFutAdminContentListResp,
+
+})` OK
+ */
+
+export const getApiKenfutV1Contents = (
+  query: GetApiKenfutV1ContentsParams,
+  params: RequestParams = {},
+) =>
+  httpRequest<
+    DomainPWResponse & {
+      data?: DomainKenFutAdminContentListResp;
+    }
+  >({
+    path: `/api/kenfut/v1/contents`,
+    method: "GET",
+    query: query,
+    secure: true,
+    ...params,
+  });
 
 /**
  * No description

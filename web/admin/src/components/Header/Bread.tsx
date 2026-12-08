@@ -10,9 +10,12 @@ import KBSelect from '../KB/KBSelect';
 const HomeBread = { title: 'layout.bread.document', to: '/' };
 const OtherBread = {
   document: { title: 'layout.bread.document', to: '/' },
+  articles: { title: 'layout.bread.articles', to: '/articles' },
+  kenfut: { title: 'layout.bread.operations', to: '/kenfut' },
   stat: { title: 'layout.bread.stat', to: '/stat' },
   conversation: { title: 'layout.bread.conversation', to: '/conversation' },
   feedback: { title: 'layout.bread.feedback', to: '/feedback' },
+  setting: { title: 'layout.bread.setting', to: '/setting' },
   application: { title: 'layout.bread.setting', to: '/setting' },
   release: { title: 'layout.bread.release', to: '/release' },
   contribution: { title: 'layout.bread.contribution', to: '/contribution' },

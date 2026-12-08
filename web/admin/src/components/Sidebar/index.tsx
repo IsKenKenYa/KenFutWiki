@@ -48,6 +48,17 @@ const MENUS = [
     ],
   },
   {
+    label: 'layout.nav.articles',
+    value: '/articles',
+    pathname: 'articles',
+    icon: IconNeirongguanli,
+    show: true,
+    perms: [
+      ConstsUserKBPermission.UserKBPermissionFullControl,
+      ConstsUserKBPermission.UserKBPermissionDocManage,
+    ],
+  },
+  {
     label: 'layout.nav.stat',
     value: '/stat',
     pathname: 'stat',

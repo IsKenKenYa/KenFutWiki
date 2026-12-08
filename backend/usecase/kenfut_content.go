@@ -23,6 +23,68 @@ func NewKenFutContentUsecase(repo *pg.KenFutContentRepository, nodes *NodeUsecas
 	return &KenFutContentUsecase{repo: repo, nodes: nodes, kb: kb}
 }
 
+func (u *KenFutContentUsecase) ListAdminDrafts(ctx context.Context, req domain.KenFutAdminContentListReq) (*domain.KenFutAdminContentListResp, error) {
+	if strings.TrimSpace(req.KBID) == "" {
+		return nil, fmt.Errorf("kb_id is required")
+	}
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.PageSize < 1 {
+		req.PageSize = 20
+	}
+	if req.PageSize > 100 {
+		req.PageSize = 100
+	}
+	switch req.Channel {
+	case "", "all", "article", "only_article", "both", "docs":
+	default:
+		return nil, fmt.Errorf("invalid channel")
+	}
+	if len([]rune(req.Query)) > 200 {
+		return nil, fmt.Errorf("search query is too long")
+	}
+	rows, total, categories, err := u.repo.ListAdminDrafts(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]domain.KenFutAdminContentItem, 0, len(rows))
+	for _, row := range rows {
+		meta := row.Metadata
+		if meta.NodeID == "" {
+			meta = domain.DefaultKenFutContentMetadata(row.NodeID)
+		}
+		if meta.Tags == nil {
+			meta.Tags = []string{}
+		}
+		if meta.RelatedNodeIDs == nil {
+			meta.RelatedNodeIDs = []string{}
+		}
+		if meta.CTAs == nil {
+			meta.CTAs = []domain.KenFutCTA{}
+		}
+		items = append(items, domain.KenFutAdminContentItem{
+			KenFutContentMetadata: meta,
+			NavID:                 row.NavID,
+			Title:                 row.Title,
+			Status:                row.Status,
+			ContentType:           row.ContentType,
+			Lang:                  row.Lang,
+			UpdatedAt:             row.UpdatedAt,
+		})
+	}
+	if categories == nil {
+		categories = []string{}
+	}
+	return &domain.KenFutAdminContentListResp{
+		Items:      items,
+		Total:      total,
+		Page:       req.Page,
+		PageSize:   req.PageSize,
+		Categories: categories,
+	}, nil
+}
+
 func (u *KenFutContentUsecase) GetDraft(ctx context.Context, kbID, nodeID string) (*domain.KenFutContentMetadata, error) {
 	return u.repo.GetDraft(ctx, kbID, nodeID)
 }

@@ -90,6 +90,81 @@ func (r *KenFutContentRepository) SaveDraft(ctx context.Context, kbID string, m 
 	})
 }
 
+type KenFutAdminContentRow struct {
+	NodeID      string
+	NavID       string
+	Title       string
+	Status      domain.NodeStatus
+	ContentType string
+	Lang        string
+	UpdatedAt   time.Time
+	Metadata    domain.KenFutContentMetadata `gorm:"type:jsonb"`
+}
+
+func (r *KenFutContentRepository) ListAdminDrafts(ctx context.Context, req domain.KenFutAdminContentListReq) ([]KenFutAdminContentRow, int64, []string, error) {
+	base := r.db.WithContext(ctx).Table("nodes AS n").
+		Joins("LEFT JOIN kenfut_content_metadata AS d ON d.node_id = n.id AND d.kb_id = n.kb_id").
+		Where("n.kb_id = ? AND n.type = ? AND n.deleted_at IS NULL", req.KBID, domain.NodeTypeDocument)
+
+	switch req.Channel {
+	case "", "article":
+		base = base.Where("COALESCE(d.metadata->>'channel', 'docs') IN ('article', 'both')")
+	case "only_article":
+		base = base.Where("COALESCE(d.metadata->>'channel', 'docs') = 'article'")
+	case "both":
+		base = base.Where("COALESCE(d.metadata->>'channel', 'docs') = 'both'")
+	case "docs":
+		base = base.Where("COALESCE(d.metadata->>'channel', 'docs') = 'docs'")
+	}
+
+	var categories []string
+	if err := r.db.WithContext(ctx).Table("nodes AS n").
+		Joins("JOIN kenfut_content_metadata AS d ON d.node_id = n.id AND d.kb_id = n.kb_id").
+		Where("n.kb_id = ? AND n.type = ? AND n.deleted_at IS NULL AND COALESCE(d.metadata->>'channel', 'docs') IN ('article', 'both') AND COALESCE(d.metadata->>'category', '') <> ''", req.KBID, domain.NodeTypeDocument).
+		Distinct("d.metadata->>'category'").
+		Order("d.metadata->>'category' ASC").
+		Pluck("d.metadata->>'category'", &categories).Error; err != nil {
+		return nil, 0, nil, err
+	}
+
+	if q := strings.TrimSpace(req.Query); q != "" {
+		like := "%" + q + "%"
+		base = base.Where("(n.name ILIKE ? OR COALESCE(d.metadata->>'slug', '') ILIKE ? OR COALESCE(d.metadata->>'category', '') ILIKE ?)", like, like, like)
+	}
+	if cat := strings.TrimSpace(req.Category); cat != "" {
+		base = base.Where("COALESCE(d.metadata->>'category', '') = ?", cat)
+	}
+	if req.Featured {
+		base = base.Where("COALESCE(d.metadata->>'featured', 'false') = 'true'")
+	}
+
+	var total int64
+	if err := base.Count(&total).Error; err != nil {
+		return nil, 0, nil, err
+	}
+
+	rows := []KenFutAdminContentRow{}
+	offset := (req.Page - 1) * req.PageSize
+	err := base.Select(`
+		n.id AS node_id,
+		n.nav_id AS nav_id,
+		n.name AS title,
+		n.status AS status,
+		COALESCE(n.meta->>'content_type', '') AS content_type,
+		COALESCE(n.lang, 'zh') AS lang,
+		COALESCE(n.edit_time, n.updated_at) AS updated_at,
+		d.metadata AS metadata
+	`).
+		Order("COALESCE(n.edit_time, n.updated_at) DESC, n.id DESC").
+		Offset(offset).
+		Limit(req.PageSize).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	return rows, total, categories, nil
+}
+
 type KenFutPublishedRow struct {
 	ID                 string
 	KBID               string

@@ -105,3 +105,13 @@ func TestNormalizeKenFutContentMetadataArticleStyle(t *testing.T) {
 		t.Fatal("expected invalid article_style to fail validation")
 	}
 }
+
+func TestListAdminDraftsValidation(t *testing.T) {
+	u := &KenFutContentUsecase{}
+	if _, err := u.ListAdminDrafts(t.Context(), domain.KenFutAdminContentListReq{}); err == nil {
+		t.Fatal("expected missing kb_id to fail")
+	}
+	if _, err := u.ListAdminDrafts(t.Context(), domain.KenFutAdminContentListReq{KBID: "kb-1", Channel: "invalid"}); err == nil {
+		t.Fatal("expected invalid channel to fail")
+	}
+}

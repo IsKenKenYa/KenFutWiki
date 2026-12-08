@@ -46,6 +46,48 @@ export const saveMetadata = (metadata: ContentMetadata, kb: string) =>
     { method: 'PUT', body: JSON.stringify({ ...metadata, kb_id: kb }) },
   );
 
+export type AdminContentItem = ContentMetadata & {
+  nav_id: string;
+  title: string;
+  status: number;
+  content_type: string;
+  lang: string;
+  updated_at: string;
+};
+
+export type AdminContentListResp = {
+  items: AdminContentItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  categories: string[];
+};
+
+export const listAdminContents = (
+  params: {
+    kb_id: string;
+    channel?: 'article' | 'only_article' | 'both' | 'docs' | 'all';
+    q?: string;
+    category?: string;
+    featured?: boolean;
+    page?: number;
+    page_size?: number;
+  },
+  signal?: AbortSignal,
+) => {
+  const query = new URLSearchParams();
+  query.set('kb_id', params.kb_id);
+  if (params.channel) query.set('channel', params.channel);
+  if (params.q?.trim()) query.set('q', params.q.trim());
+  if (params.category) query.set('category', params.category);
+  if (params.featured) query.set('featured', 'true');
+  if (params.page) query.set('page', String(params.page));
+  if (params.page_size) query.set('page_size', String(params.page_size));
+  return kenfutRequest<AdminContentListResp>(`/contents?${query.toString()}`, {
+    signal,
+  });
+};
+
 export type ImportArticleResult = {
   title: string;
   summary: string;

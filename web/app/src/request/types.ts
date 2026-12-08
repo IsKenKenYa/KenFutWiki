@@ -1168,6 +1168,37 @@ export interface DomainKBReleaseListItemResp {
   tag?: string;
 }
 
+export interface DomainKenFutAdminContentItem {
+  article_style?: string;
+  author_avatar?: string;
+  author_name?: string;
+  category?: string;
+  channel?: string;
+  content_type?: string;
+  cover_url?: string;
+  ctas?: DomainKenFutCTA[];
+  display_date?: string;
+  featured?: boolean;
+  featured_order?: number;
+  lang?: string;
+  nav_id?: string;
+  node_id?: string;
+  related_node_ids?: string[];
+  slug?: string;
+  status?: DomainNodeStatus;
+  tags?: string[];
+  title?: string;
+  updated_at?: string;
+}
+
+export interface DomainKenFutAdminContentListResp {
+  categories?: string[];
+  items?: DomainKenFutAdminContentItem[];
+  page?: number;
+  page_size?: number;
+  total?: number;
+}
+
 export interface DomainKenFutCTA {
   id?: string;
   label?: string;
@@ -2529,6 +2560,23 @@ export interface V1WechatAppInfoResp {
 export interface V1BlockWordRequest {
   block_words?: string[];
   kb_id: string;
+}
+
+export interface GetApiKenfutV1ContentsParams {
+  /** Knowledge base */
+  kb_id: string;
+  /** Channel filter: article, only_article, both, docs, all */
+  channel?: string;
+  /** Search query */
+  q?: string;
+  /** Category filter */
+  category?: string;
+  /** Featured filter */
+  featured?: boolean;
+  /** Page number */
+  page?: number;
+  /** Page size */
+  page_size?: number;
 }
 
 export interface GetApiKenfutV1ContentsNodeIdParams {
