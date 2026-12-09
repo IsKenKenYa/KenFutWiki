@@ -52,7 +52,6 @@ const Footer = React.memo(
     docWidth = 'full',
     customStyle,
     footerSetting,
-    legalSlot,
   }: {
     mobile?: boolean;
     catalogWidth?: number;
@@ -61,7 +60,6 @@ const Footer = React.memo(
     docWidth?: string;
     customStyle?: CustomStyle;
     footerSetting?: FooterSetting;
-    legalSlot?: React.ReactNode;
   }) => {
     const [curOverlayType, setCurOverlayType] = useState('');
     const [open, setOpen] = useState(false);
@@ -94,11 +92,14 @@ const Footer = React.memo(
         customStyle?.show_brand_info !== false,
     );
 
+    if (!hasTopSection && !hasPrimaryLegal) {
+      return null;
+    }
+
     if (mobile)
       return (
         <>
           <Box
-            component='footer'
             id='footer'
             sx={theme => ({
               position: 'relative',
@@ -106,9 +107,6 @@ const Footer = React.memo(
               fontWeight: 'normal',
               zIndex: 1,
               paddingInline: 3,
-              bgcolor: alpha(theme.palette.text.primary, 0.025),
-              borderTop: '1px solid',
-              borderColor: 'divider',
               inlineSize: '100%',
               '.MuiLink-root': {
                 color: 'inherit',
@@ -302,7 +300,7 @@ const Footer = React.memo(
               </Box>
             )}
 
-            {hasTopSection && (hasPrimaryLegal || legalSlot) && (
+            {hasTopSection && hasPrimaryLegal && (
               <Box
                 sx={theme => ({
                   blockSize: '1px',
@@ -312,48 +310,38 @@ const Footer = React.memo(
               />
             )}
 
-            {(hasPrimaryLegal || legalSlot) && (
+            {hasPrimaryLegal && (
               <Stack
-                spacing={1}
+                direction='row'
                 alignItems='center'
-                sx={{
+                justifyContent='center'
+                flexWrap='wrap'
+                columnGap={1.5}
+                rowGap={0.5}
+                sx={theme => ({
                   paddingBlock: 2,
+                  fontSize: '13px',
+                  lineHeight: '20px',
                   textAlign: 'center',
-                }}
+                  color: alpha(theme.palette.text.primary, 0.56),
+                })}
               >
-                {hasPrimaryLegal && (
-                  <Stack
-                    direction='row'
-                    alignItems='center'
-                    justifyContent='center'
-                    flexWrap='wrap'
-                    columnGap={1.5}
-                    rowGap={0.5}
-                    sx={theme => ({
-                      fontSize: '13px',
-                      lineHeight: '20px',
-                      color: alpha(theme.palette.text.primary, 0.56),
-                    })}
-                  >
-                    {!!footerSetting?.corp_name && (
-                      <Box>{footerSetting.corp_name}</Box>
-                    )}
-                    {!!footerSetting?.icp && (
-                      <Link
-                        href='https://beian.miit.gov.cn/'
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        underline='hover'
-                      >
-                        {footerSetting.icp}
-                      </Link>
-                    )}
-                    {customStyle?.show_brand_info !== false && (
-                      <Box>{decodeBase64(PROJECT_NAME)}</Box>
-                    )}
-                  </Stack>
+                {!!footerSetting?.corp_name && (
+                  <Box>{footerSetting.corp_name}</Box>
                 )}
-                {legalSlot}
+                {!!footerSetting?.icp && (
+                  <Link
+                    href='https://beian.miit.gov.cn/'
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    underline='hover'
+                  >
+                    {footerSetting.icp}
+                  </Link>
+                )}
+                {customStyle?.show_brand_info !== false && (
+                  <Box>{decodeBase64(PROJECT_NAME)}</Box>
+                )}
               </Stack>
             )}
           </Box>
@@ -439,23 +427,19 @@ const Footer = React.memo(
 
     return (
       <Box
-        component='footer'
         id='footer'
-        sx={theme => ({
+        sx={{
           inlineSize: '100%',
-          paddingInline: { xs: 3, sm: 5 },
+          paddingInline: { xs: 3, sm: 9 },
           display: 'flex',
           flexDirection: 'row',
           justifyContent: 'center',
           fontSize: '13px',
           zIndex: 1,
-          bgcolor: alpha(theme.palette.text.primary, 0.025),
-          borderTop: '1px solid',
-          borderColor: 'divider',
           '.MuiLink-root': {
             color: 'inherit',
           },
-        })}
+        }}
       >
         <Box
           sx={{
@@ -687,7 +671,7 @@ const Footer = React.memo(
             </Box>
           )}
 
-          {hasTopSection && (hasPrimaryLegal || legalSlot) && (
+          {hasTopSection && hasPrimaryLegal && (
             <Box
               sx={theme => ({
                 bgcolor: alpha(theme.palette.text.primary, 0.08),
@@ -696,83 +680,63 @@ const Footer = React.memo(
               })}
             />
           )}
-          {(hasPrimaryLegal || legalSlot) && (
+          {hasPrimaryLegal && (
             <Stack
-              direction={{ xs: 'column', md: 'row' }}
+              direction='row'
               alignItems='center'
-              justifyContent={
-                hasPrimaryLegal && legalSlot ? 'space-between' : 'center'
-              }
-              rowGap={1}
-              columnGap={3}
-              sx={{
-                paddingBlock: 2,
+              justifyContent='center'
+              flexWrap='wrap'
+              gap={1}
+              sx={theme => ({
+                paddingBlockStart: 2,
+                paddingBlockEnd: 0.5,
                 fontSize: '13px',
                 lineHeight: '20px',
-              }}
+                color: alpha(theme.palette.text.primary, 0.56),
+              })}
             >
-              {hasPrimaryLegal && (
-                <Stack
-                  direction={'row'}
-                  alignItems={'center'}
-                  flexWrap='wrap'
-                  justifyContent='center'
-                  gap={1}
-                  sx={theme => ({
-                    color: alpha(theme.palette.text.primary, 0.56),
-                  })}
-                >
-                  {!!footerSetting?.corp_name && (
-                    <Box>{footerSetting?.corp_name}</Box>
-                  )}
-                  {!!footerSetting?.icp && (
-                    <>
-                      {!!footerSetting?.corp_name && (
-                        <Divider
-                          orientation='vertical'
-                          flexItem
-                          sx={theme => ({
-                            mx: 0.5,
-                            my: 0.25,
-                            borderColor: alpha(
-                              theme.palette.text.primary,
-                              0.14,
-                            ),
-                          })}
-                        />
-                      )}
-                      <Link
-                        href='https://beian.miit.gov.cn/'
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        underline='hover'
-                      >
-                        {footerSetting?.icp}
-                      </Link>
-                    </>
-                  )}
-                  {customStyle?.show_brand_info !== false && (
-                    <>
-                      {(footerSetting?.corp_name || footerSetting?.icp) && (
-                        <Divider
-                          orientation='vertical'
-                          flexItem
-                          sx={theme => ({
-                            mx: 0.5,
-                            my: 0.25,
-                            borderColor: alpha(
-                              theme.palette.text.primary,
-                              0.14,
-                            ),
-                          })}
-                        />
-                      )}
-                      <Box>{decodeBase64(PROJECT_NAME)}</Box>
-                    </>
-                  )}
-                </Stack>
+              {!!footerSetting?.corp_name && (
+                <Box>{footerSetting?.corp_name}</Box>
               )}
-              {legalSlot}
+              {!!footerSetting?.icp && (
+                <>
+                  {!!footerSetting?.corp_name && (
+                    <Divider
+                      orientation='vertical'
+                      flexItem
+                      sx={theme => ({
+                        mx: 0.5,
+                        my: 0.25,
+                        borderColor: alpha(theme.palette.text.primary, 0.14),
+                      })}
+                    />
+                  )}
+                  <Link
+                    href='https://beian.miit.gov.cn/'
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    underline='hover'
+                  >
+                    {footerSetting?.icp}
+                  </Link>
+                </>
+              )}
+              {customStyle?.show_brand_info !== false && (
+                <>
+                  {(footerSetting?.corp_name || footerSetting?.icp) && (
+                    <Divider
+                      orientation='vertical'
+                      flexItem
+                      sx={theme => ({
+                        mx: 0.5,
+                        my: 0.25,
+                        borderColor: alpha(theme.palette.text.primary, 0.14),
+                      })}
+                    />
+                  )}
+                  <Box>{decodeBase64(PROJECT_NAME)}</Box>
+                </>
+              )}
             </Stack>
           )}
         </Box>

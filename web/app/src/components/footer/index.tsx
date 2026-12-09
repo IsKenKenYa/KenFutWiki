@@ -6,10 +6,18 @@ import { useBasePath, useLocaleBasePath } from '@/hooks';
 import SoftwareNotice from '@/features/kenfut/SoftwareNotice';
 import { localHref } from '@/features/kenfut/links';
 
+import { alpha, Box } from '@mui/material';
 import {
   Footer,
   WelcomeFooter as WelcomeFooterComponent,
 } from '@panda-wiki/ui';
+
+const footerShellSx = (theme: { palette: { text: { primary: string } } }) => ({
+  inlineSize: '100%',
+  bgcolor: alpha(theme.palette.text.primary, 0.025),
+  borderTop: '1px solid',
+  borderColor: 'divider',
+});
 
 export const FooterProvider = ({
   showBrand = true,
@@ -31,33 +39,37 @@ export const FooterProvider = ({
   const customStyle = kbDetail?.settings?.web_app_custom_style;
 
   return (
-    <Footer
-      mobile={mobile}
-      catalogWidth={catalogWidth}
-      showBrand={showBrand}
-      isDocPage={isDocPage}
-      docWidth={docWidth}
-      footerSetting={
-        footerSetting
-          ? {
-              ...footerSetting,
-              brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
-            }
-          : undefined
-      }
-      customStyle={{
-        ...customStyle,
-        show_brand_info: customStyle?.show_brand_info ?? false,
-        social_media_accounts: customStyle?.social_media_accounts?.map(
-          (item: any) => ({
-            ...item,
-            ...(item.link ? { link: localHref(linkBasePath, item.link) } : {}),
-            icon: getImagePath(item.icon, basePath),
-          }),
-        ),
-      }}
-      legalSlot={<SoftwareNotice embedded />}
-    />
+    <Box component='footer' sx={footerShellSx}>
+      <Footer
+        mobile={mobile}
+        catalogWidth={catalogWidth}
+        showBrand={showBrand}
+        isDocPage={isDocPage}
+        docWidth={docWidth}
+        footerSetting={
+          footerSetting
+            ? {
+                ...footerSetting,
+                brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
+              }
+            : undefined
+        }
+        customStyle={{
+          ...customStyle,
+          show_brand_info: customStyle?.show_brand_info ?? false,
+          social_media_accounts: customStyle?.social_media_accounts?.map(
+            (item: any) => ({
+              ...item,
+              ...(item.link
+                ? { link: localHref(linkBasePath, item.link) }
+                : {}),
+              icon: getImagePath(item.icon, basePath),
+            }),
+          ),
+        }}
+      />
+      <SoftwareNotice embedded />
+    </Box>
   );
 };
 
@@ -72,33 +84,37 @@ export const WelcomeFooter = ({
   const footerSetting = kbDetail?.settings?.footer_settings;
   const customStyle = kbDetail?.settings?.web_app_custom_style;
   return (
-    <WelcomeFooterComponent
-      mobile={mobile}
-      catalogWidth={catalogWidth}
-      showBrand={showBrand}
-      isDocPage={false}
-      docWidth='full'
-      footerSetting={
-        footerSetting
-          ? {
-              ...footerSetting,
-              brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
-            }
-          : undefined
-      }
-      customStyle={{
-        ...customStyle,
-        show_brand_info: customStyle?.show_brand_info ?? false,
-        social_media_accounts: customStyle?.social_media_accounts?.map(
-          (item: any) => ({
-            ...item,
-            ...(item.link ? { link: localHref(linkBasePath, item.link) } : {}),
-            icon: getImagePath(item.icon, basePath),
-          }),
-        ),
-      }}
-      legalSlot={<SoftwareNotice embedded />}
-    />
+    <Box component='footer' sx={footerShellSx}>
+      <WelcomeFooterComponent
+        mobile={mobile}
+        catalogWidth={catalogWidth}
+        showBrand={showBrand}
+        isDocPage={false}
+        docWidth='full'
+        footerSetting={
+          footerSetting
+            ? {
+                ...footerSetting,
+                brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
+              }
+            : undefined
+        }
+        customStyle={{
+          ...customStyle,
+          show_brand_info: customStyle?.show_brand_info ?? false,
+          social_media_accounts: customStyle?.social_media_accounts?.map(
+            (item: any) => ({
+              ...item,
+              ...(item.link
+                ? { link: localHref(linkBasePath, item.link) }
+                : {}),
+              icon: getImagePath(item.icon, basePath),
+            }),
+          ),
+        }}
+      />
+      <SoftwareNotice embedded />
+    </Box>
   );
 };
 
