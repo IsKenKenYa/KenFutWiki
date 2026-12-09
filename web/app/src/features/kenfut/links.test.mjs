@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   contentHref,
+  decodeRouteSegment,
   hasNavigation,
   localHref,
   resolveTarget,
@@ -170,6 +171,21 @@ test('configured channel navigation is not duplicated and foreign blogs do not h
     false,
   );
   assert.equal(hasNavigation([{ url: '/blog?tag=API' }], '/blog', ''), false);
+});
+
+test('decodeRouteSegment decodes single and double encoded Chinese segments safely', () => {
+  assert.equal(
+    decodeRouteSegment('%E6%B5%8B%E8%AF%95%E5%88%86%E7%B1%BB'),
+    '测试分类',
+  );
+  assert.equal(
+    decodeRouteSegment(
+      '%25E4%25BC%2581%25E4%25B8%259A%25E5%258A%25A8%25E6%2580%2581',
+    ),
+    '企业动态',
+  );
+  assert.equal(decodeRouteSegment('测试分类'), '测试分类');
+  assert.equal(decodeRouteSegment('100%'), '100%');
 });
 
 test('bundled Next assets keep their assetPrefix while uploaded images inherit the Wiki path', () => {

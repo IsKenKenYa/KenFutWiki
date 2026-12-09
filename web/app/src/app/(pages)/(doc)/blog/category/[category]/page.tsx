@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { decodeRouteSegment } from '@/features/kenfut/links';
 import { ArticleListingPage } from '@/features/kenfut/server';
 
 export async function generateMetadata({
@@ -10,7 +11,9 @@ export async function generateMetadata({
     getTranslations('blog'),
     params,
   ]);
-  return { title: t('categoryMetadata', { name: category }) };
+  return {
+    title: t('categoryMetadata', { name: decodeRouteSegment(category) }),
+  };
 }
 
 export default async function Page({
@@ -23,7 +26,7 @@ export default async function Page({
   return (
     <ArticleListingPage
       query={{
-        category: (await params).category,
+        category: decodeRouteSegment((await params).category),
         page: Math.max(1, Number((await searchParams).page) || 1),
       }}
     />

@@ -4,6 +4,22 @@ import type { LinkTarget, PageTarget, PublishedContent } from './types';
 
 export type PageSearchParams = Record<string, string | string[] | undefined>;
 
+// 解码 Next.js 动态路由参数，兼容单次编码与代理/重写产生的双重编码中文路径段。
+export const decodeRouteSegment = (raw: string): string => {
+  let current = raw;
+  for (let i = 0; i < 2; i++) {
+    if (!current.includes('%')) break;
+    try {
+      const decoded = decodeURIComponent(current);
+      if (decoded === current) break;
+      current = decoded;
+    } catch {
+      break;
+    }
+  }
+  return current;
+};
+
 // 站内路径加语言前缀：默认语言、外部地址与非绝对路径保持原样
 export const withLocalePrefix = (path: string, lang?: string) =>
   !lang ||

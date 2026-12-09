@@ -6,6 +6,7 @@ import { getContentMetadata, getPublicSite } from '@/features/kenfut/server';
 import { resolveLocale } from '@/i18n/request';
 import { defaultLocale } from '@/i18n/routing';
 import {
+  decodeRouteSegment,
   localHref,
   withSearchParams,
   type PageSearchParams,
@@ -24,7 +25,9 @@ type Props = {
 
 export async function generateMetadata({ params }: Props) {
   try {
-    return await getContentMetadata(await loadArticle((await params).slug));
+    return await getContentMetadata(
+      await loadArticle(decodeRouteSegment((await params).slug)),
+    );
   } catch {
     const t = await getTranslations('blog');
     return { title: t('unavailable'), robots: { index: false, follow: false } };
@@ -32,7 +35,7 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function Page({ params, searchParams }: Props) {
-  const { slug } = await params;
+  const slug = decodeRouteSegment((await params).slug);
   let content;
   try {
     content = await loadArticle(slug);
