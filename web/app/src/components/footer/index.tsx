@@ -31,37 +31,33 @@ export const FooterProvider = ({
   const customStyle = kbDetail?.settings?.web_app_custom_style;
 
   return (
-    <>
-      <Footer
-        mobile={mobile}
-        catalogWidth={catalogWidth}
-        showBrand={showBrand}
-        isDocPage={isDocPage}
-        docWidth={docWidth}
-        footerSetting={
-          footerSetting
-            ? {
-                ...footerSetting,
-                brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
-              }
-            : undefined
-        }
-        customStyle={{
-          ...customStyle,
-          show_brand_info: customStyle?.show_brand_info ?? false,
-          social_media_accounts: customStyle?.social_media_accounts?.map(
-            (item: any) => ({
-              ...item,
-              ...(item.link
-                ? { link: localHref(linkBasePath, item.link) }
-                : {}),
-              icon: getImagePath(item.icon, basePath),
-            }),
-          ),
-        }}
-      />
-      <SoftwareNotice />
-    </>
+    <Footer
+      mobile={mobile}
+      catalogWidth={catalogWidth}
+      showBrand={showBrand}
+      isDocPage={isDocPage}
+      docWidth={docWidth}
+      footerSetting={
+        footerSetting
+          ? {
+              ...footerSetting,
+              brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
+            }
+          : undefined
+      }
+      customStyle={{
+        ...customStyle,
+        show_brand_info: customStyle?.show_brand_info ?? false,
+        social_media_accounts: customStyle?.social_media_accounts?.map(
+          (item: any) => ({
+            ...item,
+            ...(item.link ? { link: localHref(linkBasePath, item.link) } : {}),
+            icon: getImagePath(item.icon, basePath),
+          }),
+        ),
+      }}
+      legalSlot={<SoftwareNotice embedded />}
+    />
   );
 };
 
@@ -76,37 +72,33 @@ export const WelcomeFooter = ({
   const footerSetting = kbDetail?.settings?.footer_settings;
   const customStyle = kbDetail?.settings?.web_app_custom_style;
   return (
-    <>
-      <WelcomeFooterComponent
-        mobile={mobile}
-        catalogWidth={catalogWidth}
-        showBrand={showBrand}
-        isDocPage={false}
-        docWidth='full'
-        footerSetting={
-          footerSetting
-            ? {
-                ...footerSetting,
-                brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
-              }
-            : undefined
-        }
-        customStyle={{
-          ...customStyle,
-          show_brand_info: customStyle?.show_brand_info ?? false,
-          social_media_accounts: customStyle?.social_media_accounts?.map(
-            (item: any) => ({
-              ...item,
-              ...(item.link
-                ? { link: localHref(linkBasePath, item.link) }
-                : {}),
-              icon: getImagePath(item.icon, basePath),
-            }),
-          ),
-        }}
-      />
-      <SoftwareNotice />
-    </>
+    <WelcomeFooterComponent
+      mobile={mobile}
+      catalogWidth={catalogWidth}
+      showBrand={showBrand}
+      isDocPage={false}
+      docWidth='full'
+      footerSetting={
+        footerSetting
+          ? {
+              ...footerSetting,
+              brand_logo: getImagePath(footerSetting?.brand_logo, basePath),
+            }
+          : undefined
+      }
+      customStyle={{
+        ...customStyle,
+        show_brand_info: customStyle?.show_brand_info ?? false,
+        social_media_accounts: customStyle?.social_media_accounts?.map(
+          (item: any) => ({
+            ...item,
+            ...(item.link ? { link: localHref(linkBasePath, item.link) } : {}),
+            icon: getImagePath(item.icon, basePath),
+          }),
+        ),
+      }}
+      legalSlot={<SoftwareNotice embedded />}
+    />
   );
 };
 

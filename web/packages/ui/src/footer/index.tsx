@@ -52,6 +52,7 @@ const Footer = React.memo(
     docWidth = 'full',
     customStyle,
     footerSetting,
+    legalSlot,
   }: {
     mobile?: boolean;
     catalogWidth?: number;
@@ -60,6 +61,7 @@ const Footer = React.memo(
     docWidth?: string;
     customStyle?: CustomStyle;
     footerSetting?: FooterSetting;
+    legalSlot?: React.ReactNode;
   }) => {
     const [curOverlayType, setCurOverlayType] = useState('');
     const [open, setOpen] = useState(false);
@@ -76,271 +78,282 @@ const Footer = React.memo(
       },
     );
 
+    const hasIntroContent =
+      customStyle?.footer_show_intro !== false &&
+      Boolean(
+        footerSetting?.brand_logo ||
+          footerSetting?.brand_name ||
+          footerSetting?.brand_desc ||
+          (customStyle?.social_media_accounts?.length || 0) > 0,
+      );
+    const hasBrandGroups = (footerSetting?.brand_groups?.length || 0) > 0;
+    const hasTopSection = hasIntroContent || hasBrandGroups;
+    const hasPrimaryLegal = Boolean(
+      footerSetting?.corp_name ||
+        footerSetting?.icp ||
+        customStyle?.show_brand_info !== false,
+    );
+
     if (mobile)
       return (
         <>
           <Box
+            component='footer'
             id='footer'
             sx={theme => ({
               position: 'relative',
-              fontSize: '12px',
+              fontSize: '13px',
               fontWeight: 'normal',
               zIndex: 1,
-              px: 3,
-              bgcolor: alpha(theme.palette.text.primary, 0.05),
+              paddingInline: 3,
+              bgcolor: alpha(theme.palette.text.primary, 0.025),
               borderTop: '1px solid',
               borderColor: 'divider',
-              width: '100%',
+              inlineSize: '100%',
               '.MuiLink-root': {
                 color: 'inherit',
               },
             })}
           >
-            <Box
-              pt={
-                customStyle?.footer_show_intro
-                  ? 5
-                  : (footerSetting?.brand_groups?.length || 0) > 0
-                    ? 5
-                    : 0
-              }
-            >
-              {customStyle?.footer_show_intro !== false && (
-                <Box sx={{ mb: 3 }}>
-                  <Stack direction={'row'} alignItems={'center'} gap={1}>
-                    {footerSetting?.brand_logo && (
-                      <img
-                        src={footerSetting.brand_logo}
-                        alt={footerSetting.brand_name || 'KenFutWiki'}
-                        height={24}
-                      />
-                    )}
-                    <Box
-                      sx={{
-                        fontWeight: 'bold',
-                        lineHeight: '32px',
-                        fontSize: 24,
-                        color: 'text.primary',
-                      }}
-                    >
-                      {footerSetting?.brand_name}
-                    </Box>
-                  </Stack>
-                  {footerSetting?.brand_desc && (
-                    <Box
-                      sx={theme => ({
-                        fontSize: 12,
-                        lineHeight: '26px',
-                        mt: 2,
-                        color: alpha(theme.palette.text.primary, 0.7),
-                      })}
-                    >
-                      {footerSetting.brand_desc}
-                    </Box>
-                  )}
-                  <Stack direction={'column'} gap={2.5} mt={2}>
-                    {customStyle?.social_media_accounts?.map(
-                      (account, index) => {
-                        if (account.channel === 'link')
-                          return <SocialLink key={index} account={account} />;
-                        return (
-                          <Stack
-                            direction={'row'}
-                            key={index}
-                            sx={theme => ({
-                              position: 'relative',
-                              color: alpha(theme.palette.text.primary, 0.7),
-                            })}
-                            gap={1}
-                            onClick={() => {
-                              setCurOverlayType(account.channel || '');
-                              if (account.channel === 'phone') {
-                                setPhoneData({
-                                  phone: account.phone || '',
-                                  text: account.text || '',
-                                });
-                                setOpen(true);
-                              }
-                              if (account.channel === 'wechat_oa') {
-                                setWechatData({
-                                  src: account.icon || '',
-                                  text: account.text || '',
-                                });
-                                setOpen(true);
-                              }
-                            }}
-                          >
-                            {account.channel === 'wechat_oa' && (
-                              <IconWeixingongzhonghao
-                                sx={{ fontSize: '20px', color: 'inherit' }}
-                              />
-                            )}
-                            {account.channel === 'phone' && (
-                              <IconDianhua
-                                sx={{ fontSize: '20px', color: 'inherit' }}
-                              ></IconDianhua>
-                            )}
-                            <Box
-                              sx={{
-                                lineHeight: '24px',
-                                fontSize: '14px',
-                                color: 'inherit',
-                              }}
-                            >
-                              {account.text}
-                            </Box>
-                            {account.channel === 'wechat_oa' &&
-                              (account?.text || account?.icon) && (
-                                <Stack
-                                  direction={'column'}
-                                  alignItems={'center'}
-                                  p={1.5}
-                                  sx={theme => ({
-                                    position: 'absolute',
-                                    bottom: '100%',
-                                    transform: 'translateY(-10px)',
-                                    left: 0,
-                                    boxShadow:
-                                      ' 0px 4px 8px 0px ' +
-                                      alpha(theme.palette.text.primary, 0.25),
-                                    borderRadius: '4px',
-                                    bgcolor: theme.palette.background.default,
-                                  })}
-                                  gap={1}
-                                  display={'none'}
-                                  zIndex={999}
-                                >
-                                  {account.icon && (
-                                    <img
-                                      src={account.icon}
-                                      width={83}
-                                      height={83}
-                                    ></img>
-                                  )}
-                                  {account.text && (
-                                    <Box
-                                      sx={{
-                                        fontSize: '12px',
-                                        lineHeight: '16px',
-                                        color: 'text.primary',
-                                        maxWidth: '83px',
-
-                                        textAlign: 'center',
-                                      }}
-                                    >
-                                      {account.text}
-                                    </Box>
-                                  )}
-                                </Stack>
-                              )}
-                          </Stack>
-                        );
-                      },
-                    )}
-                  </Stack>
-                </Box>
-              )}
-
-              <Stack direction={'row'} flexWrap={'wrap'} gap={2}>
-                {footerSetting?.brand_groups?.map((group, idx) => (
-                  <Stack
-                    gap={1}
-                    key={group.name}
-                    sx={{
-                      fontSize: 14,
-                      lineHeight: '22px',
-                      width: 'calc(50% - 8px)',
-                      ...(idx > 1 && {
-                        mt: 1,
-                      }),
-                      '& a:hover': {
-                        color: 'primary.main',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        fontSize: 16,
-                        lineHeight: '24px',
-                        mb: 1,
-                        color: 'text.primary',
-                      }}
-                    >
-                      {group.name}
-                    </Box>
-                    {group.links?.map(link => (
+            {hasTopSection && (
+              <Box pt={4} pb={3}>
+                {hasIntroContent && (
+                  <Box sx={{ mb: 3 }}>
+                    <Stack direction={'row'} alignItems={'center'} gap={1}>
+                      {footerSetting?.brand_logo && (
+                        <img
+                          src={footerSetting.brand_logo}
+                          alt={footerSetting.brand_name || 'KenFutWiki'}
+                          height={24}
+                        />
+                      )}
+                      <Box
+                        sx={{
+                          fontWeight: 'bold',
+                          lineHeight: '32px',
+                          fontSize: 24,
+                          color: 'text.primary',
+                        }}
+                      >
+                        {footerSetting?.brand_name}
+                      </Box>
+                    </Stack>
+                    {footerSetting?.brand_desc && (
                       <Box
                         sx={theme => ({
-                          color: alpha(theme.palette.text.primary, 0.5),
+                          fontSize: 12,
+                          lineHeight: '26px',
+                          mt: 2,
+                          color: alpha(theme.palette.text.primary, 0.7),
                         })}
-                        key={link.name}
                       >
-                        <Link
-                          href={link?.url || ''}
-                          target='_blank'
+                        {footerSetting.brand_desc}
+                      </Box>
+                    )}
+                    <Stack direction={'column'} gap={2.5} mt={2}>
+                      {customStyle?.social_media_accounts?.map(
+                        (account, index) => {
+                          if (account.channel === 'link')
+                            return <SocialLink key={index} account={account} />;
+                          return (
+                            <Stack
+                              direction={'row'}
+                              key={index}
+                              sx={theme => ({
+                                position: 'relative',
+                                color: alpha(theme.palette.text.primary, 0.7),
+                              })}
+                              gap={1}
+                              onClick={() => {
+                                setCurOverlayType(account.channel || '');
+                                if (account.channel === 'phone') {
+                                  setPhoneData({
+                                    phone: account.phone || '',
+                                    text: account.text || '',
+                                  });
+                                  setOpen(true);
+                                }
+                                if (account.channel === 'wechat_oa') {
+                                  setWechatData({
+                                    src: account.icon || '',
+                                    text: account.text || '',
+                                  });
+                                  setOpen(true);
+                                }
+                              }}
+                            >
+                              {account.channel === 'wechat_oa' && (
+                                <IconWeixingongzhonghao
+                                  sx={{ fontSize: '20px', color: 'inherit' }}
+                                />
+                              )}
+                              {account.channel === 'phone' && (
+                                <IconDianhua
+                                  sx={{ fontSize: '20px', color: 'inherit' }}
+                                ></IconDianhua>
+                              )}
+                              <Box
+                                sx={{
+                                  lineHeight: '24px',
+                                  fontSize: '14px',
+                                  color: 'inherit',
+                                }}
+                              >
+                                {account.text}
+                              </Box>
+                              {account.channel === 'wechat_oa' &&
+                                (account?.text || account?.icon) && (
+                                  <Stack
+                                    direction={'column'}
+                                    alignItems={'center'}
+                                    p={1.5}
+                                    sx={theme => ({
+                                      position: 'absolute',
+                                      bottom: '100%',
+                                      transform: 'translateY(-10px)',
+                                      left: 0,
+                                      boxShadow:
+                                        ' 0px 4px 8px 0px ' +
+                                        alpha(theme.palette.text.primary, 0.25),
+                                      borderRadius: '4px',
+                                      bgcolor: theme.palette.background.default,
+                                    })}
+                                    gap={1}
+                                    display={'none'}
+                                    zIndex={999}
+                                  >
+                                    {account.icon && (
+                                      <img
+                                        src={account.icon}
+                                        width={83}
+                                        height={83}
+                                      ></img>
+                                    )}
+                                    {account.text && (
+                                      <Box
+                                        sx={{
+                                          fontSize: '12px',
+                                          lineHeight: '16px',
+                                          color: 'text.primary',
+                                          maxWidth: '83px',
+
+                                          textAlign: 'center',
+                                        }}
+                                      >
+                                        {account.text}
+                                      </Box>
+                                    )}
+                                  </Stack>
+                                )}
+                            </Stack>
+                          );
+                        },
+                      )}
+                    </Stack>
+                  </Box>
+                )}
+
+                <Stack direction={'row'} flexWrap={'wrap'} gap={2}>
+                  {footerSetting?.brand_groups?.map((group, idx) => (
+                    <Stack
+                      gap={1}
+                      key={group.name}
+                      sx={{
+                        fontSize: 14,
+                        lineHeight: '22px',
+                        width: 'calc(50% - 8px)',
+                        ...(idx > 1 && {
+                          mt: 1,
+                        }),
+                        '& a:hover': {
+                          color: 'primary.main',
+                        },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          fontSize: 16,
+                          lineHeight: '24px',
+                          mb: 1,
+                          color: 'text.primary',
+                        }}
+                      >
+                        {group.name}
+                      </Box>
+                      {group.links?.map(link => (
+                        <Box
+                          sx={theme => ({
+                            color: alpha(theme.palette.text.primary, 0.5),
+                          })}
                           key={link.name}
                         >
-                          {link.name}
-                        </Link>
-                      </Box>
-                    ))}
-                  </Stack>
-                ))}
-              </Stack>
-            </Box>
-
-            {!(
-              customStyle?.footer_show_intro === false &&
-              (footerSetting?.brand_groups || [])?.length === 0
-            ) && (
-              <Stack
-                sx={theme => ({
-                  height: '1px',
-                  width: '100%',
-                  bgcolor: alpha(theme.palette.text.primary, 0.1),
-                  mt: 5,
-                  mb: 3,
-                })}
-              ></Stack>
-            )}
-
-            {!!footerSetting?.corp_name && (
-              <Stack
-                direction={'row'}
-                alignItems={'center'}
-                sx={theme => ({
-                  minHeight: 40,
-                  color: alpha(theme.palette.text.primary, 0.3),
-                })}
-              >
-                {footerSetting?.corp_name}
-              </Stack>
-            )}
-            {!!footerSetting?.icp && (
-              <Stack
-                direction={'row'}
-                alignItems={'center'}
-                sx={theme => ({
-                  minHeight: 40,
-                  color: alpha(theme.palette.text.primary, 0.3),
-                })}
-              >
-                {footerSetting?.icp}
-              </Stack>
-            )}
-            {customStyle?.show_brand_info !== false && (
-              <Stack
-                direction={'row'}
-                alignItems={'center'}
-                gap={0.5}
-                sx={theme => ({
-                  minHeight: 40,
-                  color: alpha(theme.palette.text.primary, 0.3),
-                })}
-              >
-                <Stack direction={'row'} alignItems={'center'} gap={0.5}>
-                  <Box>{decodeBase64(PROJECT_NAME)}</Box>
+                          <Link
+                            href={link?.url || ''}
+                            target='_blank'
+                            key={link.name}
+                          >
+                            {link.name}
+                          </Link>
+                        </Box>
+                      ))}
+                    </Stack>
+                  ))}
                 </Stack>
+              </Box>
+            )}
+
+            {hasTopSection && (hasPrimaryLegal || legalSlot) && (
+              <Box
+                sx={theme => ({
+                  blockSize: '1px',
+                  inlineSize: '100%',
+                  bgcolor: alpha(theme.palette.text.primary, 0.08),
+                })}
+              />
+            )}
+
+            {(hasPrimaryLegal || legalSlot) && (
+              <Stack
+                spacing={1}
+                alignItems='center'
+                sx={{
+                  paddingBlock: 2,
+                  textAlign: 'center',
+                }}
+              >
+                {hasPrimaryLegal && (
+                  <Stack
+                    direction='row'
+                    alignItems='center'
+                    justifyContent='center'
+                    flexWrap='wrap'
+                    columnGap={1.5}
+                    rowGap={0.5}
+                    sx={theme => ({
+                      fontSize: '13px',
+                      lineHeight: '20px',
+                      color: alpha(theme.palette.text.primary, 0.56),
+                    })}
+                  >
+                    {!!footerSetting?.corp_name && (
+                      <Box>{footerSetting.corp_name}</Box>
+                    )}
+                    {!!footerSetting?.icp && (
+                      <Link
+                        href='https://beian.miit.gov.cn/'
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        underline='hover'
+                      >
+                        {footerSetting.icp}
+                      </Link>
+                    )}
+                    {customStyle?.show_brand_info !== false && (
+                      <Box>{decodeBase64(PROJECT_NAME)}</Box>
+                    )}
+                  </Stack>
+                )}
+                {legalSlot}
               </Stack>
             )}
           </Box>
@@ -426,18 +439,19 @@ const Footer = React.memo(
 
     return (
       <Box
+        component='footer'
         id='footer'
-        style={{
-          width: '100%',
-        }}
         sx={theme => ({
-          px: mobile ? 3 : 5,
+          inlineSize: '100%',
+          paddingInline: { xs: 3, sm: 5 },
           display: 'flex',
           flexDirection: 'row',
           justifyContent: 'center',
-          fontSize: '12px',
+          fontSize: '13px',
           zIndex: 1,
-          bgcolor: alpha(theme.palette.text.primary, 0.05),
+          bgcolor: alpha(theme.palette.text.primary, 0.025),
+          borderTop: '1px solid',
+          borderColor: 'divider',
           '.MuiLink-root': {
             color: 'inherit',
           },
@@ -445,337 +459,322 @@ const Footer = React.memo(
       >
         <Box
           sx={{
-            width: '100%',
-
-            // ...(isDocPage &&
-            //   !mobile &&
-            //   docWidth !== 'full' && {
-            //     width: `calc(${DocWidth[docWidth as keyof typeof DocWidth].value}px + ${catalogWidth}px + 192px + 240px)`,
-            //     // width:
-            //     //   DocWidth[docWidth as keyof typeof DocWidth].value +
-            //     //   catalogWidth +
-            //     //   192 +
-            //     //   240,
-            //     // maxWidth: `calc(100% - 265px - 192px)`,
-            //     // maxWidth: `calc(100vw - 80px)`,
-            //     // ...(docWidth !== 'full' && {
-            //     //   width: `calc(${catalogWidth}px + 192px + 264px + ${DocWidth[docWidth as keyof typeof DocWidth].value}px)`,
-            //     // }),
-            //   }),
+            inlineSize: '100%',
+            maxInlineSize: 1200,
           }}
         >
-          <Box
-            py={
-              customStyle?.footer_show_intro
-                ? 6
-                : (footerSetting?.brand_groups?.length || 0) > 0
-                  ? 6
-                  : 0
-            }
-          >
-            <Stack
-              direction={'row'}
-              gap={10}
-              justifyContent={
-                customStyle?.footer_show_intro === false
-                  ? 'center'
-                  : 'flex-start'
-              }
-            >
-              {customStyle?.footer_show_intro !== false && (
-                <Stack
-                  direction={'column'}
-                  sx={{ width: '30%', minWidth: 200 }}
-                  gap={3}
-                >
-                  <Stack direction={'row'} alignItems={'center'} gap={1}>
-                    {footerSetting?.brand_logo && (
-                      <img
-                        src={footerSetting.brand_logo}
-                        alt={footerSetting.brand_name || 'KenFutWiki'}
-                        height={36}
-                      />
-                    )}
-                    <Box
-                      sx={{
-                        fontWeight: 'bold',
-                        lineHeight: '32px',
-                        fontSize: 24,
-                        color: 'text.primary',
-                      }}
-                    >
-                      {footerSetting?.brand_name}
-                    </Box>
-                  </Stack>
-
-                  {footerSetting?.brand_desc && (
-                    <Box
-                      sx={theme => ({
-                        fontSize: 14,
-                        lineHeight: '26px',
-                        color: alpha(theme.palette.text.primary, 0.7),
-                      })}
-                    >
-                      {footerSetting.brand_desc}
-                    </Box>
-                  )}
-                  <Stack direction={'column'} gap={'26px'}>
-                    {customStyle?.social_media_accounts?.map(
-                      (account, index) => {
-                        if (account.channel === 'link')
-                          return <SocialLink key={index} account={account} />;
-                        return (
-                          <Stack
-                            direction={'row'}
-                            key={index}
-                            sx={theme => ({
-                              position: 'relative',
-                              '&:hover': {
-                                color: theme.palette.primary.main,
-                              },
-                              '&:hover .popup': {
-                                display: 'flex !important',
-                              },
-                              color: alpha(theme.palette.text.primary, 0.7),
-                              cursor: 'default',
-                            })}
-                            gap={1}
-                          >
-                            {account.channel === 'wechat_oa' && (
-                              <IconWeixingongzhonghao
-                                sx={{ fontSize: '20px', color: 'inherit' }}
-                              ></IconWeixingongzhonghao>
-                            )}
-                            {account.channel === 'phone' && (
-                              <IconDianhua
-                                sx={{ fontSize: '20px', color: 'inherit' }}
-                              ></IconDianhua>
-                            )}
-
-                            <Box
-                              sx={{
-                                lineHeight: '24px',
-                                fontSize: '14px',
-                                color: 'inherit',
-                              }}
-                            >
-                              {account.text}
-                            </Box>
-                            {account.channel === 'wechat_oa' &&
-                              (account?.text || account?.icon) && (
-                                <Stack
-                                  className={'popup'}
-                                  direction={'column'}
-                                  alignItems={'center'}
-                                  p={1.5}
-                                  sx={theme => ({
-                                    position: 'absolute',
-                                    top: '40px',
-                                    left: 0,
-                                    boxShadow:
-                                      ' 0px 4px 8px 0px ' +
-                                      alpha(theme.palette.text.primary, 0.25),
-                                    borderRadius: '4px',
-                                    bgcolor: theme.palette.background.default,
-                                  })}
-                                  gap={1}
-                                  display={'none'}
-                                  zIndex={999}
-                                >
-                                  {account.icon && (
-                                    <img
-                                      src={account.icon}
-                                      width={120}
-                                      height={120}
-                                    ></img>
-                                  )}
-                                  {account.text && (
-                                    <Box
-                                      sx={{
-                                        fontSize: '12px',
-                                        lineHeight: '16px',
-                                        color: 'text.primary',
-                                        maxWidth: '120px',
-                                        textAlign: 'center',
-                                      }}
-                                    >
-                                      {account.text}
-                                    </Box>
-                                  )}
-                                </Stack>
-                              )}
-                            {account.channel === 'phone' && account?.phone && (
-                              <Stack
-                                className={'popup'}
-                                px={1.5}
-                                py={1}
-                                sx={theme => ({
-                                  position: 'absolute',
-                                  bottom: '100%',
-                                  transform: 'translateY(-10px)',
-                                  left: 0,
-                                  boxShadow:
-                                    '0px 4px 8px 0px ' +
-                                    alpha(theme.palette.text.primary, 0.25),
-                                  borderRadius: '4px',
-                                  bgcolor: theme.palette.background.default,
-                                })}
-                                display={'none'}
-                                zIndex={999}
-                              >
-                                {account.phone && (
-                                  <Box
-                                    sx={{
-                                      fontSize: '12px',
-                                      lineHeight: '16px',
-                                      color: 'text.primary',
-                                      textAlign: 'center',
-                                    }}
-                                  >
-                                    {account.phone}
-                                  </Box>
-                                )}
-                              </Stack>
-                            )}
-                          </Stack>
-                        );
-                      },
-                    )}
-                  </Stack>
-                </Stack>
-              )}
-
+          {hasTopSection && (
+            <Box sx={{ paddingBlock: 5 }}>
               <Stack
                 direction={'row'}
-                width={'100%'}
-                justifyContent={'flex-start'}
-                flexWrap='wrap'
+                gap={8}
+                justifyContent={!hasIntroContent ? 'center' : 'flex-start'}
               >
-                {footerSetting?.brand_groups?.map(group => (
+                {hasIntroContent && (
                   <Stack
-                    gap={1.5}
-                    key={group.name}
-                    sx={{
-                      flex: '0 0 33.33%',
-                      fontSize: 14,
-                      lineHeight: '22px',
-                      minWidth: '100px',
-                      '& a:hover': {
-                        color: 'primary.main',
-                      },
-                    }}
+                    direction={'column'}
+                    sx={{ width: '30%', minWidth: 200 }}
+                    gap={3}
                   >
-                    <Box
-                      sx={{
-                        fontSize: 16,
-                        lineHeight: '24px',
-                        mb: 1,
-                        color: 'text.primary',
-                      }}
-                    >
-                      {group.name}
-                    </Box>
-                    {group.links?.map(link => (
+                    <Stack direction={'row'} alignItems={'center'} gap={1}>
+                      {footerSetting?.brand_logo && (
+                        <img
+                          src={footerSetting.brand_logo}
+                          alt={footerSetting.brand_name || 'KenFutWiki'}
+                          height={36}
+                        />
+                      )}
+                      <Box
+                        sx={{
+                          fontWeight: 'bold',
+                          lineHeight: '32px',
+                          fontSize: 24,
+                          color: 'text.primary',
+                        }}
+                      >
+                        {footerSetting?.brand_name}
+                      </Box>
+                    </Stack>
+
+                    {footerSetting?.brand_desc && (
                       <Box
                         sx={theme => ({
-                          color: alpha(theme.palette.text.primary, 0.5),
+                          fontSize: 14,
+                          lineHeight: '26px',
+                          color: alpha(theme.palette.text.primary, 0.7),
                         })}
-                        key={link.name}
                       >
-                        <Link
-                          href={link?.url || ''}
-                          target='_blank'
+                        {footerSetting.brand_desc}
+                      </Box>
+                    )}
+                    <Stack direction={'column'} gap={'26px'}>
+                      {customStyle?.social_media_accounts?.map(
+                        (account, index) => {
+                          if (account.channel === 'link')
+                            return <SocialLink key={index} account={account} />;
+                          return (
+                            <Stack
+                              direction={'row'}
+                              key={index}
+                              sx={theme => ({
+                                position: 'relative',
+                                '&:hover': {
+                                  color: theme.palette.primary.main,
+                                },
+                                '&:hover .popup': {
+                                  display: 'flex !important',
+                                },
+                                color: alpha(theme.palette.text.primary, 0.7),
+                                cursor: 'default',
+                              })}
+                              gap={1}
+                            >
+                              {account.channel === 'wechat_oa' && (
+                                <IconWeixingongzhonghao
+                                  sx={{ fontSize: '20px', color: 'inherit' }}
+                                ></IconWeixingongzhonghao>
+                              )}
+                              {account.channel === 'phone' && (
+                                <IconDianhua
+                                  sx={{ fontSize: '20px', color: 'inherit' }}
+                                ></IconDianhua>
+                              )}
+
+                              <Box
+                                sx={{
+                                  lineHeight: '24px',
+                                  fontSize: '14px',
+                                  color: 'inherit',
+                                }}
+                              >
+                                {account.text}
+                              </Box>
+                              {account.channel === 'wechat_oa' &&
+                                (account?.text || account?.icon) && (
+                                  <Stack
+                                    className={'popup'}
+                                    direction={'column'}
+                                    alignItems={'center'}
+                                    p={1.5}
+                                    sx={theme => ({
+                                      position: 'absolute',
+                                      top: '40px',
+                                      left: 0,
+                                      boxShadow:
+                                        ' 0px 4px 8px 0px ' +
+                                        alpha(theme.palette.text.primary, 0.25),
+                                      borderRadius: '4px',
+                                      bgcolor: theme.palette.background.default,
+                                    })}
+                                    gap={1}
+                                    display={'none'}
+                                    zIndex={999}
+                                  >
+                                    {account.icon && (
+                                      <img
+                                        src={account.icon}
+                                        width={120}
+                                        height={120}
+                                      ></img>
+                                    )}
+                                    {account.text && (
+                                      <Box
+                                        sx={{
+                                          fontSize: '12px',
+                                          lineHeight: '16px',
+                                          color: 'text.primary',
+                                          maxWidth: '120px',
+                                          textAlign: 'center',
+                                        }}
+                                      >
+                                        {account.text}
+                                      </Box>
+                                    )}
+                                  </Stack>
+                                )}
+                              {account.channel === 'phone' &&
+                                account?.phone && (
+                                  <Stack
+                                    className={'popup'}
+                                    px={1.5}
+                                    py={1}
+                                    sx={theme => ({
+                                      position: 'absolute',
+                                      bottom: '100%',
+                                      transform: 'translateY(-10px)',
+                                      left: 0,
+                                      boxShadow:
+                                        '0px 4px 8px 0px ' +
+                                        alpha(theme.palette.text.primary, 0.25),
+                                      borderRadius: '4px',
+                                      bgcolor: theme.palette.background.default,
+                                    })}
+                                    display={'none'}
+                                    zIndex={999}
+                                  >
+                                    {account.phone && (
+                                      <Box
+                                        sx={{
+                                          fontSize: '12px',
+                                          lineHeight: '16px',
+                                          color: 'text.primary',
+                                          textAlign: 'center',
+                                        }}
+                                      >
+                                        {account.phone}
+                                      </Box>
+                                    )}
+                                  </Stack>
+                                )}
+                            </Stack>
+                          );
+                        },
+                      )}
+                    </Stack>
+                  </Stack>
+                )}
+
+                <Stack
+                  direction={'row'}
+                  width={'100%'}
+                  justifyContent={'flex-start'}
+                  flexWrap='wrap'
+                >
+                  {footerSetting?.brand_groups?.map(group => (
+                    <Stack
+                      gap={1.5}
+                      key={group.name}
+                      sx={{
+                        flex: '0 0 33.33%',
+                        fontSize: 14,
+                        lineHeight: '22px',
+                        minWidth: '100px',
+                        '& a:hover': {
+                          color: 'primary.main',
+                        },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          fontSize: 16,
+                          lineHeight: '24px',
+                          mb: 1,
+                          color: 'text.primary',
+                        }}
+                      >
+                        {group.name}
+                      </Box>
+                      {group.links?.map(link => (
+                        <Box
+                          sx={theme => ({
+                            color: alpha(theme.palette.text.primary, 0.5),
+                          })}
                           key={link.name}
                         >
-                          {link.name}
-                        </Link>
-                      </Box>
-                    ))}
-                  </Stack>
-                ))}
-              </Stack>
-            </Stack>
-          </Box>
-
-          {!(
-            customStyle?.footer_show_intro === false &&
-            (footerSetting?.brand_groups || [])?.length === 0
-          ) && (
-            <Stack
-              sx={theme => ({
-                bgcolor: alpha(theme.palette.text.primary, 0.1),
-                width: '100%',
-                height: '1px',
-              })}
-            ></Stack>
-          )}
-          <Box
-            sx={{
-              height: 40,
-              lineHeight: '40px',
-              textAlign: 'center',
-            }}
-          >
-            <Stack
-              direction={'row'}
-              alignItems={'center'}
-              justifyContent={'center'}
-            >
-              <Stack
-                direction={'row'}
-                alignItems={'center'}
-                gap={1}
-                sx={theme => ({
-                  color: alpha(theme.palette.text.primary, 0.5),
-                })}
-              >
-                {!!footerSetting?.corp_name && (
-                  <Box>{footerSetting?.corp_name}</Box>
-                )}
-                {!!footerSetting?.icp && (
-                  <>
-                    <Divider
-                      orientation='vertical'
-                      sx={theme => ({
-                        mx: 0.5,
-                        height: 16,
-                        borderColor: alpha(theme.palette.text.primary, 0.1),
-                      })}
-                    />
-                    <Link href={`https://beian.miit.gov.cn/`} target='_blank'>
-                      {footerSetting?.icp}
-                    </Link>
-                  </>
-                )}
-                {customStyle?.show_brand_info !== false && (
-                  <>
-                    {(footerSetting?.corp_name || footerSetting?.icp) && (
-                      <Divider
-                        orientation='vertical'
-                        sx={theme => ({
-                          mx: 0.5,
-                          height: 16,
-                          borderColor: alpha(theme.palette.text.primary, 0.1),
-                        })}
-                      />
-                    )}
-                    <Stack
-                      direction={'row'}
-                      alignItems={'center'}
-                      gap={0.5}
-                      sx={theme => ({
-                        color: alpha(theme.palette.text.primary, 0.5),
-                      })}
-                    >
-                      <Stack direction={'row'} alignItems={'center'} gap={0.5}>
-                        <Box>{decodeBase64(PROJECT_NAME)}</Box>
-                      </Stack>
+                          <Link
+                            href={link?.url || ''}
+                            target='_blank'
+                            key={link.name}
+                          >
+                            {link.name}
+                          </Link>
+                        </Box>
+                      ))}
                     </Stack>
-                  </>
-                )}
+                  ))}
+                </Stack>
               </Stack>
+            </Box>
+          )}
+
+          {hasTopSection && (hasPrimaryLegal || legalSlot) && (
+            <Box
+              sx={theme => ({
+                bgcolor: alpha(theme.palette.text.primary, 0.08),
+                inlineSize: '100%',
+                blockSize: '1px',
+              })}
+            />
+          )}
+          {(hasPrimaryLegal || legalSlot) && (
+            <Stack
+              direction={{ xs: 'column', md: 'row' }}
+              alignItems='center'
+              justifyContent={
+                hasPrimaryLegal && legalSlot ? 'space-between' : 'center'
+              }
+              rowGap={1}
+              columnGap={3}
+              sx={{
+                paddingBlock: 2,
+                fontSize: '13px',
+                lineHeight: '20px',
+              }}
+            >
+              {hasPrimaryLegal && (
+                <Stack
+                  direction={'row'}
+                  alignItems={'center'}
+                  flexWrap='wrap'
+                  justifyContent='center'
+                  gap={1}
+                  sx={theme => ({
+                    color: alpha(theme.palette.text.primary, 0.56),
+                  })}
+                >
+                  {!!footerSetting?.corp_name && (
+                    <Box>{footerSetting?.corp_name}</Box>
+                  )}
+                  {!!footerSetting?.icp && (
+                    <>
+                      {!!footerSetting?.corp_name && (
+                        <Divider
+                          orientation='vertical'
+                          flexItem
+                          sx={theme => ({
+                            mx: 0.5,
+                            my: 0.25,
+                            borderColor: alpha(
+                              theme.palette.text.primary,
+                              0.14,
+                            ),
+                          })}
+                        />
+                      )}
+                      <Link
+                        href='https://beian.miit.gov.cn/'
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        underline='hover'
+                      >
+                        {footerSetting?.icp}
+                      </Link>
+                    </>
+                  )}
+                  {customStyle?.show_brand_info !== false && (
+                    <>
+                      {(footerSetting?.corp_name || footerSetting?.icp) && (
+                        <Divider
+                          orientation='vertical'
+                          flexItem
+                          sx={theme => ({
+                            mx: 0.5,
+                            my: 0.25,
+                            borderColor: alpha(
+                              theme.palette.text.primary,
+                              0.14,
+                            ),
+                          })}
+                        />
+                      )}
+                      <Box>{decodeBase64(PROJECT_NAME)}</Box>
+                    </>
+                  )}
+                </Stack>
+              )}
+              {legalSlot}
             </Stack>
-          </Box>
+          )}
         </Box>
       </Box>
     );
