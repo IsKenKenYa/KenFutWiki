@@ -1495,7 +1495,6 @@
       "tabLayout": "Layout & related",
       "tabCta": "Bottom CTA",
       "tabCtaCount": "Bottom CTA ({{count}})",
-      "docsChannelHint": "Shown in the docs catalog only. Switch display channel to publish to the article channel and configure cover, category, or layout style.",
       "docsLayoutHint": "Per-article layout and featured settings apply to the article channel only. Related recommendations below still apply to docs.",
       "ctaEmptyHint": "No bottom CTA buttons yet. Add up to two buttons to guide readers to product pages or external links.",
       "uploading": "Uploading",

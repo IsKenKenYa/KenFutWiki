@@ -24,7 +24,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getMetadata, listAdminContents, saveMetadata } from './api';
 import PagePicker from './PagePicker';
@@ -62,6 +62,14 @@ function ImageField({
 }) {
   const { t } = useTranslation();
   const [uploading, setUploading] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
   return (
     <Stack direction='row' spacing={1} alignItems='center'>
       <TextField
@@ -80,18 +88,30 @@ function ImageField({
           onChange={async event => {
             const file = event.target.files?.[0];
             if (!file) return;
+            abortRef.current?.abort();
+            const controller = new AbortController();
+            abortRef.current = controller;
             setUploading(true);
             try {
               const data = new FormData();
               data.append('file', file);
-              const result = await uploadFile(data);
-              onChange(`/static-file/${result.key}`);
+              const result = await uploadFile(data, {
+                abortSignal: controller.signal,
+              });
+              if (!controller.signal.aborted) {
+                onChange(`/static-file/${result.key}`);
+              }
             } catch (error) {
-              message.error(
-                error instanceof Error ? error.message : t('upload.failed'),
-              );
+              if (!controller.signal.aborted) {
+                message.error(
+                  error instanceof Error ? error.message : t('upload.failed'),
+                );
+              }
             } finally {
-              setUploading(false);
+              if (abortRef.current === controller) {
+                abortRef.current = null;
+                setUploading(false);
+              }
               event.target.value = '';
             }
           }}
@@ -105,7 +125,8 @@ interface Props {
   nodeId: string;
   open: boolean;
   onClose: () => void;
-  onSaved?: () => void;
+  onSaved?: (metadata: ContentMetadata) => void;
+  onLoaded?: (metadata: ContentMetadata) => void;
 }
 
 export default function ContentMetadataEditor({
@@ -113,6 +134,7 @@ export default function ContentMetadataEditor({
   open,
   onClose,
   onSaved,
+  onLoaded,
 }: Props) {
   const { t } = useTranslation();
   const { kb_id } = useAppSelector(state => state.config);
@@ -129,6 +151,8 @@ export default function ContentMetadataEditor({
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [ctaParams, setCtaParams] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<'basic' | 'layout' | 'cta'>('basic');
+  const onLoadedRef = useRef(onLoaded);
+  onLoadedRef.current = onLoaded;
   useEffect(() => {
     if (!open || !nodeId || !kb_id) return;
     const controller = new AbortController();
@@ -147,6 +171,7 @@ export default function ContentMetadataEditor({
         };
         setValue(normalized);
         setLoaded(true);
+        onLoadedRef.current?.(normalized);
         setCtaParams(
           Object.fromEntries(
             normalized.ctas.map(cta => [
@@ -244,7 +269,7 @@ export default function ContentMetadataEditor({
         }
         return { ...cta, target: { ...cta.target, params } };
       });
-      await saveMetadata(
+      const saved = await saveMetadata(
         {
           ...value,
           ctas,
@@ -256,7 +281,7 @@ export default function ContentMetadataEditor({
       );
       dispatch(setIsRefreshDocList(true));
       message.success(t('kenfut.metadata.saved'));
-      onSaved?.();
+      onSaved?.(saved);
       onClose();
     } catch (reason) {
       setError(
@@ -278,11 +303,26 @@ export default function ContentMetadataEditor({
       <Tabs
         value={tab}
         onChange={(_, next: 'basic' | 'layout' | 'cta') => setTab(next)}
+        variant='scrollable'
+        scrollButtons='auto'
+        allowScrollButtonsMobile
         sx={{ px: 3, borderBottom: '1px solid', borderColor: 'divider' }}
       >
-        <Tab value='basic' label={t('kenfut.metadata.tabBasic')} />
-        <Tab value='layout' label={t('kenfut.metadata.tabLayout')} />
         <Tab
+          id='content-metadata-tab-basic'
+          aria-controls='content-metadata-panel-basic'
+          value='basic'
+          label={t('kenfut.metadata.tabBasic')}
+        />
+        <Tab
+          id='content-metadata-tab-layout'
+          aria-controls='content-metadata-panel-layout'
+          value='layout'
+          label={t('kenfut.metadata.tabLayout')}
+        />
+        <Tab
+          id='content-metadata-tab-cta'
+          aria-controls='content-metadata-panel-cta'
           value='cta'
           label={
             value.ctas.length > 0
@@ -295,7 +335,12 @@ export default function ContentMetadataEditor({
         <Stack spacing={2} sx={{ pt: 1 }}>
           {error && <Alert severity='error'>{error}</Alert>}
           {tab === 'basic' && (
-            <>
+            <Stack
+              role='tabpanel'
+              id='content-metadata-panel-basic'
+              aria-labelledby='content-metadata-tab-basic'
+              spacing={2}
+            >
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <TextField
                   select
@@ -332,119 +377,113 @@ export default function ContentMetadataEditor({
                   />
                 )}
               </Stack>
-              {!isArticleChannel ? (
-                <Alert severity='info'>
-                  {t('kenfut.metadata.docsChannelHint')}
-                </Alert>
-              ) : (
-                <>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                    <Autocomplete
-                      freeSolo
-                      options={categoryOptions}
-                      value={value.category}
-                      inputValue={value.category}
-                      onChange={(_, next) =>
-                        update('category', typeof next === 'string' ? next : '')
-                      }
-                      onInputChange={(_, next) => update('category', next)}
-                      sx={{ width: '100%' }}
-                      renderInput={params => (
-                        <TextField
-                          {...params}
-                          size='small'
-                          label={t('kenfut.metadata.category')}
-                          placeholder={t('kenfut.metadata.categoryPlaceholder')}
-                        />
-                      )}
-                    />
-                    <Autocomplete
-                      multiple
-                      freeSolo
-                      options={[]}
-                      value={value.tags}
-                      onChange={(_, tags) => update('tags', tags)}
-                      sx={{ width: '100%' }}
-                      renderInput={params => (
-                        <TextField
-                          {...params}
-                          size='small'
-                          label={t('kenfut.metadata.tags')}
-                          placeholder={t('kenfut.metadata.tagsPlaceholder')}
-                        />
-                      )}
-                    />
-                  </Stack>
-                  <ImageField
-                    label={t('kenfut.metadata.cover')}
-                    value={value.cover_url}
-                    onChange={next => update('cover_url', next)}
-                  />
-                  {value.cover_url && (
-                    <Box
-                      component='img'
-                      src={value.cover_url}
-                      alt={t('kenfut.metadata.coverPreview')}
-                      sx={{
-                        width: 160,
-                        height: 90,
-                        objectFit: 'cover',
-                        borderRadius: 1,
-                      }}
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <Autocomplete
+                  freeSolo
+                  options={categoryOptions}
+                  value={value.category}
+                  inputValue={value.category}
+                  onChange={(_, next) =>
+                    update('category', typeof next === 'string' ? next : '')
+                  }
+                  onInputChange={(_, next) => update('category', next)}
+                  sx={{ width: '100%' }}
+                  renderInput={params => (
+                    <TextField
+                      {...params}
+                      size='small'
+                      label={t('kenfut.metadata.category')}
+                      placeholder={t('kenfut.metadata.categoryPlaceholder')}
                     />
                   )}
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                />
+                <Autocomplete
+                  multiple
+                  freeSolo
+                  options={[]}
+                  value={value.tags}
+                  onChange={(_, tags) => update('tags', tags)}
+                  sx={{ width: '100%' }}
+                  renderInput={params => (
                     <TextField
-                      fullWidth
+                      {...params}
                       size='small'
-                      label={t('kenfut.metadata.authorName')}
-                      value={value.author_name}
-                      onChange={event =>
-                        update('author_name', event.target.value)
-                      }
+                      label={t('kenfut.metadata.tags')}
+                      placeholder={t('kenfut.metadata.tagsPlaceholder')}
                     />
-                    <TextField
-                      fullWidth
-                      size='small'
-                      label={t('kenfut.metadata.displayDate')}
-                      type='datetime-local'
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      value={
-                        value.display_date
-                          ? (() => {
-                              const date = new Date(value.display_date);
-                              return new Date(
-                                date.getTime() -
-                                  date.getTimezoneOffset() * 60000,
-                              )
-                                .toISOString()
-                                .slice(0, 16);
-                            })()
-                          : ''
-                      }
-                      onChange={event =>
-                        update(
-                          'display_date',
-                          event.target.value
-                            ? new Date(event.target.value).toISOString()
-                            : '',
-                        )
-                      }
-                      helperText={t('kenfut.metadata.displayDateHint')}
-                    />
-                  </Stack>
-                  <ImageField
-                    label={t('kenfut.metadata.authorAvatar')}
-                    value={value.author_avatar}
-                    onChange={next => update('author_avatar', next)}
-                  />
-                </>
+                  )}
+                />
+              </Stack>
+              <ImageField
+                label={t('kenfut.metadata.cover')}
+                value={value.cover_url}
+                onChange={next => update('cover_url', next)}
+              />
+              {value.cover_url && (
+                <Box
+                  component='img'
+                  src={value.cover_url}
+                  alt={t('kenfut.metadata.coverPreview')}
+                  sx={{
+                    width: 160,
+                    height: 90,
+                    objectFit: 'cover',
+                    borderRadius: 1,
+                  }}
+                />
               )}
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <TextField
+                  fullWidth
+                  size='small'
+                  label={t('kenfut.metadata.authorName')}
+                  value={value.author_name}
+                  onChange={event => update('author_name', event.target.value)}
+                />
+                <TextField
+                  fullWidth
+                  size='small'
+                  label={t('kenfut.metadata.displayDate')}
+                  type='datetime-local'
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  value={
+                    value.display_date
+                      ? (() => {
+                          const date = new Date(value.display_date);
+                          return new Date(
+                            date.getTime() - date.getTimezoneOffset() * 60000,
+                          )
+                            .toISOString()
+                            .slice(0, 16);
+                        })()
+                      : ''
+                  }
+                  onChange={event =>
+                    update(
+                      'display_date',
+                      event.target.value
+                        ? new Date(event.target.value).toISOString()
+                        : '',
+                    )
+                  }
+                  helperText={t('kenfut.metadata.displayDateHint')}
+                />
+              </Stack>
+              <ImageField
+                label={t('kenfut.metadata.authorAvatar')}
+                value={value.author_avatar}
+                onChange={next => update('author_avatar', next)}
+              />
               <Alert severity='info'>{t('kenfut.metadata.hint')}</Alert>
-            </>
+            </Stack>
           )}
           {tab === 'layout' && (
-            <>
+            <Stack
+              role='tabpanel'
+              id='content-metadata-panel-layout'
+              aria-labelledby='content-metadata-tab-layout'
+              spacing={2}
+            >
               {isArticleChannel ? (
                 <>
                   <Stack spacing={1}>
@@ -578,10 +617,15 @@ export default function ContentMetadataEditor({
                   </Button>
                 </Stack>
               </Stack>
-            </>
+            </Stack>
           )}
           {tab === 'cta' && (
-            <>
+            <Stack
+              role='tabpanel'
+              id='content-metadata-panel-cta'
+              aria-labelledby='content-metadata-tab-cta'
+              spacing={2}
+            >
               {value.ctas.length === 0 && (
                 <Alert severity='info'>
                   {t('kenfut.metadata.ctaEmptyHint')}
@@ -705,7 +749,7 @@ export default function ContentMetadataEditor({
                   {t('kenfut.metadata.addCta')}
                 </Button>
               </Box>
-            </>
+            </Stack>
           )}
         </Stack>
       </DialogContent>
@@ -804,7 +848,13 @@ export function ContentMetadataButton({
         nodeId={nodeId}
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={() => {
+        onLoaded={metadata => {
+          setChannel(metadata.channel || 'docs');
+          setCategory(metadata.category || '');
+        }}
+        onSaved={metadata => {
+          setChannel(metadata.channel || 'docs');
+          setCategory(metadata.category || '');
           setRefreshTick(current => current + 1);
           onSaved?.();
         }}
