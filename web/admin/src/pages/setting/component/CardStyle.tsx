@@ -19,7 +19,9 @@ import {
   Radio,
   RadioGroup,
   Stack,
+  Switch,
   Tooltip,
+  Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +55,7 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
       blog_detail_style: 'clean',
       doc_style: 'classic',
       content_distinction: 'balanced',
+      allow_raw_html_scripts: false,
     },
   });
 
@@ -77,7 +80,12 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
             blog_detail_style: value.blog_detail_style,
             doc_style: value.doc_style,
             content_distinction: value.content_distinction,
-          },
+            allow_raw_html_scripts: Boolean(value.allow_raw_html_scripts),
+          } as DomainAppDetailResp['settings'] extends {
+            theme_and_style?: infer T;
+          }
+            ? T
+            : never,
         },
       },
     ).then(() => {
@@ -102,6 +110,13 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
     setValue(
       'content_distinction',
       (style?.content_distinction as ContentDistinction) || 'balanced',
+    );
+    setValue(
+      'allow_raw_html_scripts',
+      Boolean(
+        (style as { allow_raw_html_scripts?: boolean } | undefined)
+          ?.allow_raw_html_scripts,
+      ),
     );
   }, [data, setValue]);
 
@@ -355,6 +370,35 @@ const CardStyle = ({ id, data, refresh }: CardStyleProps) => {
           docStyle={docStyle}
           contentDistinction={contentDistinction}
         />
+      </FormItem>
+
+      <FormItem
+        label={t('setting.rawHtmlScriptsTitle')}
+        sx={{ alignItems: 'flex-start' }}
+      >
+        <Stack spacing={0.5}>
+          <Controller
+            control={control}
+            name='allow_raw_html_scripts'
+            render={({ field }) => (
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={Boolean(field.value)}
+                    onChange={(_, checked) => {
+                      field.onChange(checked);
+                      setIsEdit(true);
+                    }}
+                  />
+                }
+                label={t('setting.rawHtmlScriptsLabel')}
+              />
+            )}
+          />
+          <Typography variant='caption' color='text.secondary'>
+            {t('setting.rawHtmlScriptsDesc')}
+          </Typography>
+        </Stack>
       </FormItem>
     </SettingCardItem>
   );

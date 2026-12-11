@@ -350,6 +350,7 @@ export type ThemeAndStyleSetting = {
   blog_detail_style?: BlogDetailStyle;
   doc_style?: DocStyle;
   content_distinction?: ContentDistinction;
+  allow_raw_html_scripts?: boolean;
 };
 
 export type ThemeMode = {

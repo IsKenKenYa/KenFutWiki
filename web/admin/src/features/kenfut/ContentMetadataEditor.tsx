@@ -24,9 +24,10 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getMetadata, listAdminContents, saveMetadata } from './api';
+import { extractImagesFromContent } from './contentImages';
 import PagePicker from './PagePicker';
 import type { ArticleStyle, ContentMetadata, CTA } from './types';
 import {
@@ -127,6 +128,8 @@ interface Props {
   onClose: () => void;
   onSaved?: (metadata: ContentMetadata) => void;
   onLoaded?: (metadata: ContentMetadata) => void;
+  content?: string;
+  contentType?: string;
 }
 
 export default function ContentMetadataEditor({
@@ -135,6 +138,8 @@ export default function ContentMetadataEditor({
   onClose,
   onSaved,
   onLoaded,
+  content,
+  contentType,
 }: Props) {
   const { t } = useTranslation();
   const { kb_id } = useAppSelector(state => state.config);
@@ -292,6 +297,11 @@ export default function ContentMetadataEditor({
     }
   };
   const isArticleChannel = value.channel !== 'docs';
+  const isRawHtml = contentType === 'raw_html';
+  const contentImages = useMemo(
+    () => extractImagesFromContent(content || ''),
+    [content],
+  );
   return (
     <Dialog
       open={open}
@@ -419,6 +429,72 @@ export default function ContentMetadataEditor({
                 value={value.cover_url}
                 onChange={next => update('cover_url', next)}
               />
+              {contentImages.length > 0 && (
+                <Stack spacing={0.75}>
+                  <Typography variant='caption' color='text.secondary'>
+                    {t('kenfut.metadata.pickCoverFromBody')}
+                  </Typography>
+                  <Stack
+                    direction='row'
+                    spacing={1}
+                    sx={{ overflowX: 'auto', pb: 0.5 }}
+                  >
+                    {contentImages.map(imgUrl => {
+                      const selected = value.cover_url === imgUrl;
+                      return (
+                        <Box
+                          key={imgUrl}
+                          component='button'
+                          type='button'
+                          onClick={() => update('cover_url', imgUrl)}
+                          sx={{
+                            position: 'relative',
+                            p: 0,
+                            border: '2px solid',
+                            borderColor: selected ? 'primary.main' : 'divider',
+                            borderRadius: 1,
+                            overflow: 'hidden',
+                            width: 96,
+                            height: 54,
+                            flexShrink: 0,
+                            cursor: 'pointer',
+                            bgcolor: 'background.default',
+                          }}
+                        >
+                          <Box
+                            component='img'
+                            src={imgUrl}
+                            alt=''
+                            sx={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              display: 'block',
+                            }}
+                          />
+                          {selected && (
+                            <Box
+                              sx={{
+                                position: 'absolute',
+                                bottom: 0,
+                                left: 0,
+                                right: 0,
+                                bgcolor: 'primary.main',
+                                color: 'primary.contrastText',
+                                fontSize: 10,
+                                lineHeight: '16px',
+                                textAlign: 'center',
+                              }}
+                            >
+                              {t('kenfut.metadata.currentCover')}
+                            </Box>
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                </Stack>
+              )}
               {value.cover_url && (
                 <Box
                   component='img'
@@ -484,6 +560,38 @@ export default function ContentMetadataEditor({
               aria-labelledby='content-metadata-tab-layout'
               spacing={2}
             >
+              {isRawHtml && (
+                <>
+                  <Stack spacing={1}>
+                    <Typography variant='subtitle2'>
+                      {t('kenfut.metadata.rawHtmlDisplayTitle')}
+                    </Typography>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={value.raw_html_hide_header !== false}
+                          onChange={(_, checked) =>
+                            update('raw_html_hide_header', checked)
+                          }
+                        />
+                      }
+                      label={t('kenfut.metadata.rawHtmlHideHeader')}
+                    />
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={Boolean(value.raw_html_full_width)}
+                          onChange={(_, checked) =>
+                            update('raw_html_full_width', checked)
+                          }
+                        />
+                      }
+                      label={t('kenfut.metadata.rawHtmlFullWidth')}
+                    />
+                  </Stack>
+                  <Divider />
+                </>
+              )}
               {isArticleChannel ? (
                 <>
                   <Stack spacing={1}>
@@ -794,9 +902,13 @@ export default function ContentMetadataEditor({
 export function ContentMetadataButton({
   nodeId,
   onSaved,
+  content,
+  contentType,
 }: {
   nodeId: string;
   onSaved?: () => void;
+  content?: string;
+  contentType?: string;
 }) {
   const { t } = useTranslation();
   const { kb_id } = useAppSelector(state => state.config);
@@ -847,6 +959,8 @@ export function ContentMetadataButton({
       <ContentMetadataEditor
         nodeId={nodeId}
         open={open}
+        content={content}
+        contentType={contentType}
         onClose={() => setOpen(false)}
         onLoaded={metadata => {
           setChannel(metadata.channel || 'docs');

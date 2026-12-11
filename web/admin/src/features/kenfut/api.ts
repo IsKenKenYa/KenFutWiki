@@ -102,7 +102,7 @@ export const importExternalArticle = (payload: {
   kb_id: string;
   url?: string;
   html?: string;
-  format: 'markdown' | 'html';
+  format: 'markdown' | 'html' | 'raw_html';
 }) =>
   kenfutRequest<ImportArticleResult>('/contents/import-article', {
     method: 'POST',

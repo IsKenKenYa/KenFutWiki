@@ -76,9 +76,9 @@ export default function Articles() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createNavId, setCreateNavId] = useState('');
-  const [createContentType, setCreateContentType] = useState<'html' | 'md'>(
-    'md',
-  );
+  const [createContentType, setCreateContentType] = useState<
+    'html' | 'md' | 'raw_html'
+  >('md');
   const [navList, setNavList] = useState<V1NavListResp[]>([]);
   const [creating, setCreating] = useState(false);
 
@@ -562,7 +562,9 @@ export default function Articles() {
               label={t('kenfut.articles.createEditorType')}
               value={createContentType}
               onChange={event =>
-                setCreateContentType(event.target.value as 'html' | 'md')
+                setCreateContentType(
+                  event.target.value as 'html' | 'md' | 'raw_html',
+                )
               }
             >
               <MenuItem value='md'>
@@ -570,6 +572,9 @@ export default function Articles() {
               </MenuItem>
               <MenuItem value='html'>
                 {t('kenfut.articles.createRichText')}
+              </MenuItem>
+              <MenuItem value='raw_html'>
+                {t('kenfut.articles.createRawHtml')}
               </MenuItem>
             </TextField>
           </Stack>

@@ -269,6 +269,11 @@ const DocAddByCustomText = ({
                   control={<Radio size='small' />}
                   label='Markdown'
                 />
+                <FormControlLabel
+                  value='raw_html'
+                  control={<Radio size='small' />}
+                  label={t('kenfut.articles.createRawHtml')}
+                />
               </RadioGroup>
             )}
           />

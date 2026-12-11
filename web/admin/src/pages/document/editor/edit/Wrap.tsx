@@ -2,6 +2,7 @@ import { ContentMetadataButton } from '@/features/kenfut/ContentMetadataEditor';
 import EditorArticleImport from '@/features/kenfut/EditorArticleImport';
 import EditorPageLink from '@/features/kenfut/EditorPageLink';
 import EditorVideoInsert from '@/features/kenfut/EditorVideoInsert';
+import RawHtmlEditor from '@/features/kenfut/RawHtmlEditor';
 import { uploadFile } from '@/api';
 import Emoji from '@/components/Emoji';
 import { BUSINESS_VERSION_PERMISSION } from '@/constant/version';
@@ -74,6 +75,9 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
   const isMarkdown = useMemo(() => {
     return defaultDetail.meta?.content_type === 'md';
+  }, [defaultDetail.meta?.content_type]);
+  const isRawHtml = useMemo(() => {
+    return defaultDetail.meta?.content_type === 'raw_html';
   }, [defaultDetail.meta?.content_type]);
 
   const [title, setTitle] = useState(nodeDetail?.name || defaultDetail.name);
@@ -296,9 +300,9 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
   }, [editorRef.editor, t]);
 
   const changeCatalogItem = useCallback(() => {
-    if (editorRef && editorRef.editor) {
+    if ((editorRef && editorRef.editor) || isRawHtml) {
       let content = nodeDetail?.content || '';
-      if (!isMarkdown) {
+      if (!isMarkdown && !isRawHtml) {
         content = editorRef.getContent();
         updateDetail({
           content: content,
@@ -320,6 +324,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     nodeDetail?.meta?.emoji,
     nodeDetail?.content,
     isMarkdown,
+    isRawHtml,
   ]);
 
   const handleGlobalKeydown = useCallback(
@@ -632,7 +637,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     const handleTabClose = () => {
       if (isEditing) {
         let content = nodeDetail?.content || '';
-        if (!isMarkdown) {
+        if (!isMarkdown && !isRawHtml) {
           content = editorRef.getContent();
           updateDetail({
             content: content,
@@ -650,7 +655,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     const handleVisibilityChange = () => {
       if (document.hidden && isEditing) {
         let content = nodeDetail?.content || '';
-        if (!isMarkdown) {
+        if (!isMarkdown && !isRawHtml) {
           content = editorRef.getContent();
           updateDetail({
             content: content,
@@ -688,9 +693,9 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
   useEffect(() => {
     saveCurrentDocRef.current = async () => {
-      if (editorRef?.editor) {
+      if (editorRef?.editor || isRawHtml) {
         let content = nodeDetail?.content || '';
-        if (!isMarkdown) {
+        if (!isMarkdown && !isRawHtml) {
           content = editorRef.getContent();
           updateDetail({ content });
         }
@@ -752,9 +757,9 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
           detail={nodeDetail!}
           updateDetail={updateDetail}
           handleSave={async () => {
-            if (editorRef) {
+            if (editorRef || isRawHtml) {
               let content = nodeDetail?.content || '';
-              if (!isMarkdown) {
+              if (!isMarkdown && !isRawHtml) {
                 content = editorRef.getContent();
                 updateDetail({
                   content: content,
@@ -773,6 +778,12 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
             <Stack direction='row' alignItems='center'>
               <ContentMetadataButton
                 nodeId={defaultDetail.id!}
+                content={
+                  isMarkdown || isRawHtml
+                    ? nodeDetail?.content || ''
+                    : editorRef.editor?.getHTML() || nodeDetail?.content || ''
+                }
+                contentType={defaultDetail.meta?.content_type || ''}
                 onSaved={() => updateDetail({ status: 1 })}
               />
               {isMarkdown && (
@@ -796,7 +807,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
           }
           handleExport={handleExport}
         />
-        {!isMarkdown && (
+        {!isMarkdown && !isRawHtml && (
           <Toolbar editorRef={editorRef} handleAiGenerate={handleAiGenerate} />
         )}
       </Box>
@@ -816,7 +827,28 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
           event.stopPropagation();
         }}
       >
-        {isMarkdown ? (
+        {isRawHtml ? (
+          <Box
+            sx={{
+              mt: '56px',
+              px: 3,
+              pt: 2,
+              pb: 3,
+              flex: 1,
+              minWidth: 0,
+            }}
+          >
+            <Box sx={{ mb: 1.5 }}>{renderEditorTitleEmojiSummary()}</Box>
+            <RawHtmlEditor
+              title={title}
+              value={nodeDetail?.content || ''}
+              onChange={value => {
+                updateDetail({ content: value });
+                setIsEditing(true);
+              }}
+            />
+          </Box>
+        ) : isMarkdown ? (
           <Box
             sx={{
               mt: '56px',
@@ -849,19 +881,21 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
           />
         )}
       </Box>
-      <Toc
-        headings={headings}
-        fixed={fixedToc}
-        isMarkdown={isMarkdown}
-        setFixed={setFixedToc}
-        setShowSummary={setShowSummary}
-        scrollToHeading={
-          isMarkdown
-            ? headingText =>
-                markdownEditorRef.current?.scrollToHeading(headingText)
-            : undefined
-        }
-      />
+      {!isRawHtml && (
+        <Toc
+          headings={headings}
+          fixed={fixedToc}
+          isMarkdown={isMarkdown}
+          setFixed={setFixedToc}
+          setShowSummary={setShowSummary}
+          scrollToHeading={
+            isMarkdown
+              ? headingText =>
+                  markdownEditorRef.current?.scrollToHeading(headingText)
+              : undefined
+          }
+        />
+      )}
       <AIGenerate
         open={aiGenerateOpen}
         selectText={selectionText}

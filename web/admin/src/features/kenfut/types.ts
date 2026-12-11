@@ -39,6 +39,8 @@ export type ContentMetadata = {
   related_node_ids: string[];
   ctas: CTA[];
   article_style?: ArticleStyle;
+  raw_html_hide_header?: boolean;
+  raw_html_full_width?: boolean;
 };
 
 export type ProductPage = {

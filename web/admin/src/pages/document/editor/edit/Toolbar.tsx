@@ -3,7 +3,7 @@ import {
   EditorToolbar,
   UseTiptapReturn,
 } from '@ctzhian/tiptap';
-import { Box } from '@mui/material';
+import { Box, Button, Divider, Tooltip } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import EditorArticleImport from '@/features/kenfut/EditorArticleImport';
 import EditorPageLink from '@/features/kenfut/EditorPageLink';
@@ -14,8 +14,24 @@ interface ToolbarProps {
   handleAiGenerate?: () => void;
 }
 
+interface HistoryCommands {
+  undo?: () => boolean;
+  redo?: () => boolean;
+}
+
 const Toolbar = ({ editorRef, handleAiGenerate }: ToolbarProps) => {
   const { t } = useTranslation();
+  const editor = editorRef.editor;
+  const canHistory = editor?.can() as HistoryCommands | undefined;
+  const canUndo = canHistory?.undo ? canHistory.undo() : false;
+  const canRedo = canHistory?.redo ? canHistory.redo() : false;
+
+  const runHistoryCommand = (cmd: 'undo' | 'redo') => {
+    const commands = editor?.commands as HistoryCommands | undefined;
+    editor?.commands.focus();
+    commands?.[cmd]?.();
+  };
+
   return (
     <Box
       sx={{
@@ -30,11 +46,36 @@ const Toolbar = ({ editorRef, handleAiGenerate }: ToolbarProps) => {
         mx: 1,
       }}
     >
-      <EditorPageLink editor={editorRef.editor} />
-      <EditorVideoInsert editor={editorRef.editor} />
-      <EditorArticleImport editor={editorRef.editor} />
+      <Tooltip title={`${t('kenfut.rawHtml.undo')} (Ctrl/Cmd+Z)`}>
+        <span>
+          <Button
+            size='small'
+            disabled={!canUndo}
+            onClick={() => runHistoryCommand('undo')}
+            sx={{ minWidth: 'auto', px: 1 }}
+          >
+            {t('kenfut.rawHtml.undo')}
+          </Button>
+        </span>
+      </Tooltip>
+      <Tooltip title={`${t('kenfut.rawHtml.redo')} (Ctrl/Cmd+Shift+Z)`}>
+        <span>
+          <Button
+            size='small'
+            disabled={!canRedo}
+            onClick={() => runHistoryCommand('redo')}
+            sx={{ minWidth: 'auto', px: 1 }}
+          >
+            {t('kenfut.rawHtml.redo')}
+          </Button>
+        </span>
+      </Tooltip>
+      <Divider orientation='vertical' flexItem sx={{ mx: 0.5, my: 0.75 }} />
+      <EditorPageLink editor={editor} />
+      <EditorVideoInsert editor={editor} />
+      <EditorArticleImport editor={editor} />
       <EditorToolbar
-        editor={editorRef.editor}
+        editor={editor}
         menuInToolbarMore={[
           {
             id: 'ai',
