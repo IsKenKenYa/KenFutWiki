@@ -29,20 +29,22 @@ type KenFutCTA struct {
 }
 
 type KenFutContentMetadata struct {
-	NodeID         string      `json:"node_id"`
-	Channel        string      `json:"channel"`
-	Slug           string      `json:"slug"`
-	CoverURL       string      `json:"cover_url"`
-	AuthorName     string      `json:"author_name"`
-	AuthorAvatar   string      `json:"author_avatar"`
-	DisplayDate    string      `json:"display_date"`
-	Category       string      `json:"category"`
-	Tags           []string    `json:"tags"`
-	Featured       bool        `json:"featured"`
-	FeaturedOrder  int         `json:"featured_order"`
-	RelatedNodeIDs []string    `json:"related_node_ids"`
-	CTAs           []KenFutCTA `json:"ctas"`
-	ArticleStyle   string      `json:"article_style,omitempty"`
+	NodeID            string      `json:"node_id"`
+	Channel           string      `json:"channel"`
+	Slug              string      `json:"slug"`
+	CoverURL          string      `json:"cover_url"`
+	AuthorName        string      `json:"author_name"`
+	AuthorAvatar      string      `json:"author_avatar"`
+	DisplayDate       string      `json:"display_date"`
+	Category          string      `json:"category"`
+	Tags              []string    `json:"tags"`
+	Featured          bool        `json:"featured"`
+	FeaturedOrder     int         `json:"featured_order"`
+	RelatedNodeIDs    []string    `json:"related_node_ids"`
+	CTAs              []KenFutCTA `json:"ctas"`
+	ArticleStyle      string      `json:"article_style,omitempty"`
+	RawHTMLHideHeader *bool       `json:"raw_html_hide_header,omitempty"`
+	RawHTMLFullWidth  bool        `json:"raw_html_full_width,omitempty"`
 }
 
 func DefaultKenFutContentMetadata(nodeID string) KenFutContentMetadata {

@@ -146,7 +146,7 @@ func (u *NodeUsecase) GetNodeByKBID(ctx context.Context, id, kbId, format string
 	}
 	node.PV = nodeStat.PV
 
-	if node.Meta.ContentType == domain.ContentTypeMD {
+	if node.Meta.ContentType == domain.ContentTypeMD || node.Meta.ContentType == domain.ContentTypeRawHTML {
 		return node, nil
 	}
 	if format != "raw" {
@@ -338,6 +338,12 @@ func (u *NodeUsecase) GetNodeReleaseDetailByKBIDAndID(ctx context.Context, kbID,
 	if node.Meta.ContentType == domain.ContentTypeMD {
 		return node, nil
 	}
+	if node.Meta.ContentType == domain.ContentTypeRawHTML {
+		if !u.AllowRawHTMLScripts(ctx, kbID) {
+			node.Content = utils.SanitizeRawHTMLNoScripts(node.Content)
+		}
+		return node, nil
+	}
 	// just for info
 	if format != "raw" {
 		if !utils.IsLikelyHTML(node.Content) {
@@ -345,6 +351,18 @@ func (u *NodeUsecase) GetNodeReleaseDetailByKBIDAndID(ctx context.Context, kbID,
 		}
 	}
 	return node, nil
+}
+
+// AllowRawHTMLScripts 查询站点是否允许自定义 HTML 页面运行脚本（默认关闭）。
+func (u *NodeUsecase) AllowRawHTMLScripts(ctx context.Context, kbID string) bool {
+	if u.appRepo == nil || kbID == "" {
+		return false
+	}
+	webApp, err := u.appRepo.GetOrCreateAppByKBIDAndType(ctx, kbID, domain.AppTypeWeb)
+	if err != nil || webApp == nil {
+		return false
+	}
+	return webApp.Settings.ThemeAndStyle.AllowRawHTMLScripts
 }
 
 func (u *NodeUsecase) MoveNode(ctx context.Context, req *domain.MoveNodeReq) error {

@@ -176,6 +176,9 @@ func (u *KenFutContentUsecase) Detail(ctx context.Context, kbID, nodeID string, 
 		return nil, err
 	}
 	item := contentItem(*row, baseURL)
+	if item.ContentType == domain.ContentTypeRawHTML && !u.nodes.AllowRawHTMLScripts(ctx, kbID) {
+		item.Content = utils.SanitizeRawHTMLNoScripts(item.Content)
+	}
 	item.PV, err = u.repo.CurrentPV(ctx, nodeID)
 	if err != nil {
 		return nil, err
@@ -253,7 +256,7 @@ func contentItem(row pg.KenFutPublishedRow, baseURL string) domain.KenFutContent
 	}
 	canonical = localizeSitePath(canonical, row.Lang, baseURL)
 	content := row.Content
-	if content != "" && row.ContentType != domain.ContentTypeMD && !utils.IsLikelyHTML(content) {
+	if content != "" && row.ContentType != domain.ContentTypeMD && row.ContentType != domain.ContentTypeRawHTML && !utils.IsLikelyHTML(content) {
 		content = renderNodeMarkdown(content)
 	}
 	return domain.KenFutContentItem{KenFutContentMetadata: m, ID: row.ID, KBID: row.KBID, Title: row.Title, Summary: row.Summary, Content: content, ContentType: row.ContentType, Lang: row.Lang, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, URL: canonical, CanonicalURL: canonical, NodeReleaseID: row.NodeReleaseID, PV: row.PV}

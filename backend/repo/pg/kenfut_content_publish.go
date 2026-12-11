@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/chaitin/panda-wiki/domain"
+	"github.com/chaitin/panda-wiki/utils"
 )
 
 // PublishContentRelease commits body snapshots, extension snapshots and the public
@@ -168,8 +169,13 @@ func snapshotContentMetadata(tx *gorm.DB, node domain.Node, snapshot domain.Node
 // ContentSearchText stores normalized text once at publication rather than
 // stripping markup for each query. Chinese substrings work without tokenizers.
 func ContentSearchText(title, summary, content string, metadata domain.KenFutContentMetadata) string {
-	rendered := markdown.ToHTML([]byte(content), nil, nil)
-	plain := stdhtml.UnescapeString(bluemonday.StrictPolicy().Sanitize(string(rendered)))
+	var plain string
+	if utils.IsLikelyHTML(content) {
+		plain = utils.ExtractPlainTextFromHTML(content)
+	} else {
+		rendered := markdown.ToHTML([]byte(content), nil, nil)
+		plain = stdhtml.UnescapeString(bluemonday.StrictPolicy().Sanitize(string(rendered)))
+	}
 	return strings.Join(strings.Fields(title+" "+summary+" "+metadata.Category+" "+strings.Join(metadata.Tags, " ")+" "+plain), " ")
 }
 

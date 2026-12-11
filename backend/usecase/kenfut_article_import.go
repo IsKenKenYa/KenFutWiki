@@ -48,7 +48,7 @@ func (u *FileUsecase) ImportExternalArticle(ctx context.Context, req domain.KenF
 	if format == "" {
 		format = "markdown"
 	}
-	if format != "markdown" && format != "html" {
+	if format != "markdown" && format != "html" && format != "raw_html" {
 		return nil, fmt.Errorf("unsupported format: %s", format)
 	}
 
@@ -126,6 +126,49 @@ func processExternalArticleHTML(
 	title := extractArticleTitle(doc)
 	summary := extractArticleSummary(doc)
 	coverCandidate := resolveArticleURL(baseURL, extractArticleCover(doc))
+
+	// raw_html 模式保留完整样式与自定义排版结构，仅并发转存外链图片并替换地址。
+	if format == "raw_html" {
+		imageURLs := collectRemoteImageURLs(doc, baseURL)
+		if coverCandidate != "" && isRemoteHTTPURL(coverCandidate) {
+			imageURLs = appendUniqueString(imageURLs, coverCandidate)
+		}
+		uploadedMap, failedImages := rehostArticleImages(ctx, kbID, sourceURL, imageURLs, upload)
+		rewriteRawHTMLImageNodes(doc, baseURL, uploadedMap)
+
+		var buf bytes.Buffer
+		lowerRaw := strings.ToLower(strings.TrimSpace(rawHTML))
+		if strings.Contains(lowerRaw, "<html") || strings.Contains(lowerRaw, "<!doctype") {
+			if err := html.Render(&buf, doc); err != nil {
+				return nil, fmt.Errorf("failed to render raw html: %w", err)
+			}
+		} else {
+			body := findFirstElement(doc, "body")
+			if body != nil {
+				for child := body.FirstChild; child != nil; child = child.NextSibling {
+					if err := html.Render(&buf, child); err != nil {
+						return nil, fmt.Errorf("failed to render raw html fragment: %w", err)
+					}
+				}
+			} else if err := html.Render(&buf, doc); err != nil {
+				return nil, fmt.Errorf("failed to render raw html: %w", err)
+			}
+		}
+
+		coverURL := coverCandidate
+		if localized, ok := uploadedMap[coverCandidate]; ok {
+			coverURL = localized
+		}
+		return &domain.KenFutImportArticleResp{
+			Title:          title,
+			Summary:        summary,
+			CoverURL:       coverURL,
+			Content:        strings.TrimSpace(buf.String()),
+			ContentType:    domain.ContentTypeRawHTML,
+			ImportedImages: len(uploadedMap),
+			FailedImages:   failedImages,
+		}, nil
+	}
 
 	contentRoot := findArticleContentRoot(doc)
 	if contentRoot == nil {
@@ -479,6 +522,43 @@ func isRemoteHTTPURL(raw string) bool {
 	}
 	scheme := strings.ToLower(parsed.Scheme)
 	return (scheme == "http" || scheme == "https") && parsed.Host != ""
+}
+
+// rewriteRawHTMLImageNodes 仅更新图片 src 为转存后的本地地址，保留 class/style 等全部自定义属性。
+func rewriteRawHTMLImageNodes(root *html.Node, baseURL *url.URL, uploaded map[string]string) {
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && strings.EqualFold(n.Data, "img") {
+			if src := resolveArticleURL(baseURL, preferredImageSource(n)); src != "" {
+				finalSrc := src
+				if localized, ok := uploaded[src]; ok {
+					finalSrc = localized
+				}
+				attrs := make([]html.Attribute, 0, len(n.Attr)+1)
+				hasSrc := false
+				for _, attr := range n.Attr {
+					key := strings.ToLower(attr.Key)
+					switch key {
+					case "data-src", "data-original", "data-actualsrc":
+						continue
+					case "src":
+						attrs = append(attrs, html.Attribute{Key: "src", Val: finalSrc})
+						hasSrc = true
+					default:
+						attrs = append(attrs, attr)
+					}
+				}
+				if !hasSrc {
+					attrs = append(attrs, html.Attribute{Key: "src", Val: finalSrc})
+				}
+				n.Attr = attrs
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
 }
 
 func findElementByID(root *html.Node, id string) *html.Node {

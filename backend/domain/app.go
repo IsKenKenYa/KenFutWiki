@@ -421,12 +421,13 @@ type AIFeedbackSettings struct {
 }
 
 type ThemeAndStyle struct {
-	BGImage            string `json:"bg_image,omitempty"`
-	DocWidth           string `json:"doc_width,omitempty"`
-	BlogListStyle      string `json:"blog_list_style,omitempty"`
-	BlogDetailStyle    string `json:"blog_detail_style,omitempty"`
-	DocStyle           string `json:"doc_style,omitempty"`
-	ContentDistinction string `json:"content_distinction,omitempty"`
+	BGImage             string `json:"bg_image,omitempty"`
+	DocWidth            string `json:"doc_width,omitempty"`
+	BlogListStyle       string `json:"blog_list_style,omitempty"`
+	BlogDetailStyle     string `json:"blog_detail_style,omitempty"`
+	DocStyle            string `json:"doc_style,omitempty"`
+	ContentDistinction  string `json:"content_distinction,omitempty"`
+	AllowRawHTMLScripts bool   `json:"allow_raw_html_scripts,omitempty"`
 }
 
 func IsValidBlogDetailStyle(style string) bool {

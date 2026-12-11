@@ -35,8 +35,9 @@ const (
 )
 
 const (
-	ContentTypeMD   string = "md"
-	ContentTypeHTML string = "html"
+	ContentTypeMD      string = "md"
+	ContentTypeHTML    string = "html"
+	ContentTypeRawHTML string = "raw_html"
 )
 
 // DefaultNodeLang 站点默认内容语言

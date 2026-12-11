@@ -143,3 +143,39 @@ func TestImageRefererSanitizesCrossOriginCredentialsAndResolvesRelativeLinks(t *
 		t.Fatalf("expected resolved root link and preserved hash link, got: %s", resp.Content)
 	}
 }
+
+func TestProcessExternalArticleRawHTMLPreservesStylesAndRehostsImages(t *testing.T) {
+	rawHTML := `<!DOCTYPE html>
+<html>
+<head>
+  <title>新品发布</title>
+  <style>.hero { display: grid; gap: 24px; }</style>
+</head>
+<body>
+  <section class="hero">
+    <img class="banner" style="border-radius:12px" data-src="https://mmbiz.qpic.cn/mmbiz_png/demo/0" alt="banner">
+  </section>
+</body>
+</html>`
+
+	uploader := func(_ context.Context, kbID, imageURL, _ string) (string, error) {
+		return kbID + "/rehosted.png", nil
+	}
+
+	resp, err := processExternalArticleHTML(context.Background(), "kb-raw", "", rawHTML, "raw_html", uploader)
+	if err != nil {
+		t.Fatalf("processExternalArticleHTML(raw_html) failed: %v", err)
+	}
+	if resp.ContentType != "raw_html" {
+		t.Fatalf("expected raw_html content_type, got %q", resp.ContentType)
+	}
+	if resp.ImportedImages != 1 || len(resp.FailedImages) != 0 {
+		t.Fatalf("expected 1 imported image, got %d / %v", resp.ImportedImages, resp.FailedImages)
+	}
+	if !strings.Contains(resp.Content, ".hero { display: grid; gap: 24px; }") {
+		t.Fatalf("expected style block preserved, got: %s", resp.Content)
+	}
+	if !strings.Contains(resp.Content, `src="/static-file/kb-raw/rehosted.png"`) || !strings.Contains(resp.Content, `class="banner"`) {
+		t.Fatalf("expected localized image with preserved class/style, got: %s", resp.Content)
+	}
+}
