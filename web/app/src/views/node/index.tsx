@@ -48,9 +48,12 @@ const Doc = ({
   const isMarkdown = useMemo(() => {
     return node?.meta?.content_type === 'md';
   }, [node?.meta?.content_type]);
+  const isRawHtml = useMemo(() => {
+    return node?.meta?.content_type === 'raw_html';
+  }, [node?.meta?.content_type]);
   const baseUrl = useBasePath();
   const editorRef = useTiptap({
-    content: node?.content || '',
+    content: isRawHtml ? '' : node?.content || '',
     editable: false,
     contentType: isMarkdown ? 'markdown' : 'html',
     immediatelyRender: false,
@@ -59,7 +62,7 @@ const Doc = ({
       setHeadings(toc);
     },
     onBeforeCreate: () => {
-      setLoading(true);
+      if (!isRawHtml) setLoading(true);
     },
     onCreate: ({ editor }) => {
       setLoading(false);
@@ -89,7 +92,10 @@ const Doc = ({
     [publishedContent?.article_style, siteBlogDetailStyle],
   );
   const showArticleToc =
-    articleLayout && !mobile && effectiveBlogDetailStyle === 'with_toc';
+    articleLayout &&
+    !mobile &&
+    !isRawHtml &&
+    effectiveBlogDetailStyle === 'with_toc';
   const modernAnchor =
     docStyle === 'modern' || contentDistinction === 'unified';
 
@@ -106,6 +112,11 @@ const Doc = ({
   });
 
   useEffect(() => {
+    if (isRawHtml) {
+      setLoading(false);
+      setHeadings([]);
+      return;
+    }
     if (!node || !editorRef.editor) return;
 
     const frame = requestAnimationFrame(() => {
@@ -154,7 +165,7 @@ const Doc = ({
           {publicationError && (
             <Alert severity='info'>{publicationError}</Alert>
           )}
-          {loading ? (
+          {loading && !isRawHtml ? (
             <Box
               sx={
                 articleLayout
@@ -206,7 +217,7 @@ const Doc = ({
               articleLayout={articleLayout}
             />
           )}
-          {!mobile && !articleLayout && (
+          {!mobile && !articleLayout && !isRawHtml && (
             <DocAnchor headings={headings} modern={modernAnchor} />
           )}
           {!articleLayout && <DocFab nodeId={node?.id} />}

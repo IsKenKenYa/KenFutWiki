@@ -23,6 +23,7 @@ import DocMetaInfo from './components/DocMetaInfo';
 import CommentSection from './components/CommentSection';
 import ContentEngagement from '@/features/kenfut/ContentEngagement';
 import ContentBreadcrumbs from '@/features/kenfut/ContentBreadcrumbs';
+import RawHtmlArticleFrame from '@/features/kenfut/RawHtmlArticleFrame';
 import {
   resolveArticleDetailStyle,
   resolveSiteStyle,
@@ -68,12 +69,25 @@ const DocContent = ({
     publishedContent?.article_style,
     siteBlogDetailStyle,
   );
+  const isRawHtml = info?.meta?.content_type === 'raw_html';
+  const hideRawHtmlHeader =
+    isRawHtml && publishedContent?.raw_html_hide_header !== false;
+  const isRawHtmlFullWidth =
+    isRawHtml &&
+    articleLayout &&
+    publishedContent?.raw_html_full_width === true;
+  const allowRawHtmlScripts = Boolean(
+    (appDetail?.theme_and_style as { allow_raw_html_scripts?: boolean })
+      ?.allow_raw_html_scripts,
+  );
   const isMagazineSplit =
+    !isRawHtml &&
     articleLayout &&
     blogDetailStyle === 'magazine' &&
     !!publishedContent?.cover_url;
-  const articleMaxWidth =
-    blogDetailStyle === 'hero' || blogDetailStyle === 'magazine'
+  const articleMaxWidth = isRawHtml
+    ? 1200
+    : blogDetailStyle === 'hero' || blogDetailStyle === 'magazine'
       ? 960
       : blogDetailStyle === 'narrow'
         ? 680
@@ -213,23 +227,64 @@ const DocContent = ({
             }) as Record<string, unknown>)),
       })}
     >
-      {publishedContent && (
+      {publishedContent && !hideRawHtmlHeader && (
         <ContentBreadcrumbs
           content={publishedContent}
           article={articleLayout}
         />
       )}
-      {isMagazineSplit ? (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: '1fr 1.1fr' },
-            gap: { xs: 3, md: 5 },
-            alignItems: 'center',
-            mb: 5,
-          }}
-        >
-          <Box sx={{ minWidth: 0 }}>
+      {!hideRawHtmlHeader &&
+        (isMagazineSplit ? (
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', md: '1fr 1.1fr' },
+              gap: { xs: 3, md: 5 },
+              alignItems: 'center',
+              mb: 5,
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <DocMetaInfo
+                info={info}
+                characterCount={characterCount}
+                readingMinutes={readingMinutes}
+                publication={publishedContent}
+                showPV={kbDetail?.settings?.stats_setting?.pv_enable === true}
+                kbDetailCopySetting={kbDetail?.settings?.copy_setting}
+                onCopyDocMd={onCopyDocMd}
+                articleLayout={articleLayout}
+                docStyle={docStyle}
+                contentDistinction={contentDistinction}
+              />
+              {info?.meta?.summary && (
+                <Box
+                  sx={{
+                    mt: 1,
+                    color: 'text.secondary',
+                    fontSize: 15,
+                    lineHeight: 1.8,
+                  }}
+                >
+                  {info.meta.summary}
+                </Box>
+              )}
+            </Box>
+            <Box
+              component='img'
+              src={getImagePath(publishedContent!.cover_url, basePath)}
+              alt=''
+              sx={{
+                width: '100%',
+                maxHeight: 380,
+                objectFit: 'cover',
+                borderRadius: 3,
+                display: 'block',
+              }}
+            />
+          </Box>
+        ) : (
+          <>
             <DocMetaInfo
               info={info}
               characterCount={characterCount}
@@ -242,67 +297,27 @@ const DocContent = ({
               docStyle={docStyle}
               contentDistinction={contentDistinction}
             />
-            {info?.meta?.summary && (
+
+            {publishedContent?.cover_url && (
               <Box
+                component='img'
+                src={getImagePath(publishedContent.cover_url, basePath)}
+                alt=''
                 sx={{
-                  mt: 1,
-                  color: 'text.secondary',
-                  fontSize: 15,
-                  lineHeight: 1.8,
+                  width: '100%',
+                  maxHeight:
+                    articleLayout && blogDetailStyle === 'hero' ? 540 : 440,
+                  objectFit: 'cover',
+                  borderRadius:
+                    articleLayout && blogDetailStyle === 'hero' ? 3 : 2,
+                  mb: 4,
                 }}
-              >
-                {info.meta.summary}
-              </Box>
+              />
             )}
-          </Box>
-          <Box
-            component='img'
-            src={getImagePath(publishedContent!.cover_url, basePath)}
-            alt=''
-            sx={{
-              width: '100%',
-              maxHeight: 380,
-              objectFit: 'cover',
-              borderRadius: 3,
-              display: 'block',
-            }}
-          />
-        </Box>
-      ) : (
-        <>
-          <DocMetaInfo
-            info={info}
-            characterCount={characterCount}
-            readingMinutes={readingMinutes}
-            publication={publishedContent}
-            showPV={kbDetail?.settings?.stats_setting?.pv_enable === true}
-            kbDetailCopySetting={kbDetail?.settings?.copy_setting}
-            onCopyDocMd={onCopyDocMd}
-            articleLayout={articleLayout}
-            docStyle={docStyle}
-            contentDistinction={contentDistinction}
-          />
+          </>
+        ))}
 
-          {publishedContent?.cover_url && (
-            <Box
-              component='img'
-              src={getImagePath(publishedContent.cover_url, basePath)}
-              alt=''
-              sx={{
-                width: '100%',
-                maxHeight:
-                  articleLayout && blogDetailStyle === 'hero' ? 540 : 440,
-                objectFit: 'cover',
-                borderRadius:
-                  articleLayout && blogDetailStyle === 'hero' ? 3 : 2,
-                mb: 4,
-              }}
-            />
-          )}
-        </>
-      )}
-
-      {info?.meta?.summary && !isMagazineSplit && (
+      {info?.meta?.summary && !isMagazineSplit && !hideRawHtmlHeader && (
         <Box
           sx={{
             mb: 6,
@@ -326,7 +341,7 @@ const DocContent = ({
       <Box
         className='editor-container'
         sx={{
-          mt: 6,
+          mt: hideRawHtmlHeader ? 0 : 6,
           ...(isMagazineSplit && {
             maxWidth: 780,
             mx: 'auto',
@@ -372,9 +387,17 @@ const DocContent = ({
           },
         }}
       >
-        {info.type === 2 && editorRef.editor && (
-          <Editor editor={editorRef.editor} />
-        )}
+        {info.type === 2 &&
+          (isRawHtml ? (
+            <RawHtmlArticleFrame
+              html={info.content || ''}
+              title={info.name || ''}
+              allowScripts={allowRawHtmlScripts}
+              fullWidth={isRawHtmlFullWidth}
+            />
+          ) : (
+            editorRef.editor && <Editor editor={editorRef.editor} />
+          ))}
         {info.type === 1 && <FolderList list={info.list} />}
       </Box>
 
