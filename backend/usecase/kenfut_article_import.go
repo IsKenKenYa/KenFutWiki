@@ -127,31 +127,43 @@ func processExternalArticleHTML(
 	summary := extractArticleSummary(doc)
 	coverCandidate := resolveArticleURL(baseURL, extractArticleCover(doc))
 
-	// raw_html 模式保留完整样式与自定义排版结构，仅并发转存外链图片并替换地址。
+	// raw_html 模式保留完整样式与自定义排版结构，仅并发转存外链图片（含 srcset）并替换地址。
 	if format == "raw_html" {
-		imageURLs := collectRemoteImageURLs(doc, baseURL)
+		lowerRaw := strings.ToLower(strings.TrimSpace(rawHTML))
+		isFullDoc := strings.Contains(lowerRaw, "<html") || strings.Contains(lowerRaw, "<!doctype")
+
+		var parseTarget *html.Node
+		if isFullDoc {
+			parseTarget = doc
+		} else {
+			wrapped := "<!DOCTYPE html><html><head></head><body><div data-kfw-import-root=\"1\">" + rawHTML + "</div></body></html>"
+			fragDoc, fragErr := html.Parse(strings.NewReader(wrapped))
+			if fragErr != nil {
+				return nil, fmt.Errorf("failed to parse raw html fragment: %w", fragErr)
+			}
+			parseTarget = findElementByAttr(fragDoc, "data-kfw-import-root", "1")
+			if parseTarget == nil {
+				parseTarget = doc
+			}
+		}
+
+		imageURLs := collectRawHTMLRemoteImageURLs(parseTarget, baseURL)
 		if coverCandidate != "" && isRemoteHTTPURL(coverCandidate) {
 			imageURLs = appendUniqueString(imageURLs, coverCandidate)
 		}
 		uploadedMap, failedImages := rehostArticleImages(ctx, kbID, sourceURL, imageURLs, upload)
-		rewriteRawHTMLImageNodes(doc, baseURL, uploadedMap)
+		rewriteRawHTMLImageNodes(parseTarget, baseURL, uploadedMap)
 
 		var buf bytes.Buffer
-		lowerRaw := strings.ToLower(strings.TrimSpace(rawHTML))
-		if strings.Contains(lowerRaw, "<html") || strings.Contains(lowerRaw, "<!doctype") {
-			if err := html.Render(&buf, doc); err != nil {
+		if isFullDoc {
+			if err := html.Render(&buf, parseTarget); err != nil {
 				return nil, fmt.Errorf("failed to render raw html: %w", err)
 			}
 		} else {
-			body := findFirstElement(doc, "body")
-			if body != nil {
-				for child := body.FirstChild; child != nil; child = child.NextSibling {
-					if err := html.Render(&buf, child); err != nil {
-						return nil, fmt.Errorf("failed to render raw html fragment: %w", err)
-					}
+			for child := parseTarget.FirstChild; child != nil; child = child.NextSibling {
+				if err := html.Render(&buf, child); err != nil {
+					return nil, fmt.Errorf("failed to render raw html fragment: %w", err)
 				}
-			} else if err := html.Render(&buf, doc); err != nil {
-				return nil, fmt.Errorf("failed to render raw html: %w", err)
 			}
 		}
 
@@ -524,34 +536,128 @@ func isRemoteHTTPURL(raw string) bool {
 	return (scheme == "http" || scheme == "https") && parsed.Host != ""
 }
 
-// rewriteRawHTMLImageNodes 仅更新图片 src 为转存后的本地地址，保留 class/style 等全部自定义属性。
+func findElementByAttr(n *html.Node, key, val string) *html.Node {
+	if n.Type == html.ElementNode {
+		for _, attr := range n.Attr {
+			if attr.Key == key && attr.Val == val {
+				return n
+			}
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if found := findElementByAttr(c, key, val); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func collectRawHTMLRemoteImageURLs(root *html.Node, baseURL *url.URL) []string {
+	urls := collectRemoteImageURLs(root, baseURL)
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && (strings.EqualFold(n.Data, "img") || strings.EqualFold(n.Data, "source")) {
+			if srcset := strings.TrimSpace(getAttr(n, "srcset")); srcset != "" {
+				for _, entry := range parseSrcsetEntries(srcset) {
+					resolved := resolveArticleURL(baseURL, entry.url)
+					if isRemoteHTTPURL(resolved) {
+						urls = appendUniqueString(urls, resolved)
+					}
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return urls
+}
+
+type srcsetEntry struct {
+	url        string
+	descriptor string
+}
+
+func parseSrcsetEntries(srcset string) []srcsetEntry {
+	var entries []srcsetEntry
+	for _, part := range strings.Split(srcset, ",") {
+		fields := strings.Fields(strings.TrimSpace(part))
+		if len(fields) == 0 {
+			continue
+		}
+		entry := srcsetEntry{url: fields[0]}
+		if len(fields) > 1 {
+			entry.descriptor = strings.Join(fields[1:], " ")
+		}
+		entries = append(entries, entry)
+	}
+	return entries
+}
+
+func rewriteSrcsetValue(srcset string, baseURL *url.URL, uploaded map[string]string) string {
+	entries := parseSrcsetEntries(srcset)
+	if len(entries) == 0 {
+		return srcset
+	}
+	rebuilt := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		resolved := resolveArticleURL(baseURL, entry.url)
+		finalURL := entry.url
+		if localized, ok := uploaded[resolved]; ok {
+			finalURL = localized
+		}
+		if entry.descriptor != "" {
+			rebuilt = append(rebuilt, finalURL+" "+entry.descriptor)
+		} else {
+			rebuilt = append(rebuilt, finalURL)
+		}
+	}
+	return strings.Join(rebuilt, ", ")
+}
+
+// rewriteRawHTMLImageNodes 仅更新图片 src/srcset 为转存后的本地地址，保留 class/style 等全部自定义属性。
 func rewriteRawHTMLImageNodes(root *html.Node, baseURL *url.URL, uploaded map[string]string) {
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode && strings.EqualFold(n.Data, "img") {
-			if src := resolveArticleURL(baseURL, preferredImageSource(n)); src != "" {
-				finalSrc := src
-				if localized, ok := uploaded[src]; ok {
-					finalSrc = localized
-				}
-				attrs := make([]html.Attribute, 0, len(n.Attr)+1)
-				hasSrc := false
-				for _, attr := range n.Attr {
-					key := strings.ToLower(attr.Key)
-					switch key {
-					case "data-src", "data-original", "data-actualsrc":
-						continue
-					case "src":
+			src := resolveArticleURL(baseURL, preferredImageSource(n))
+			finalSrc := src
+			if localized, ok := uploaded[src]; ok {
+				finalSrc = localized
+			}
+			attrs := make([]html.Attribute, 0, len(n.Attr)+1)
+			hasSrc := false
+			for _, attr := range n.Attr {
+				key := strings.ToLower(attr.Key)
+				switch key {
+				case "data-src", "data-original", "data-actualsrc":
+					continue
+				case "src":
+					if finalSrc != "" {
 						attrs = append(attrs, html.Attribute{Key: "src", Val: finalSrc})
-						hasSrc = true
-					default:
+					} else {
 						attrs = append(attrs, attr)
 					}
+					hasSrc = true
+				case "srcset":
+					attrs = append(attrs, html.Attribute{
+						Key: attr.Key,
+						Val: rewriteSrcsetValue(attr.Val, baseURL, uploaded),
+					})
+				default:
+					attrs = append(attrs, attr)
 				}
-				if !hasSrc {
-					attrs = append(attrs, html.Attribute{Key: "src", Val: finalSrc})
+			}
+			if !hasSrc && finalSrc != "" {
+				attrs = append(attrs, html.Attribute{Key: "src", Val: finalSrc})
+			}
+			n.Attr = attrs
+		} else if n.Type == html.ElementNode && strings.EqualFold(n.Data, "source") {
+			for i := range n.Attr {
+				if strings.EqualFold(n.Attr[i].Key, "srcset") {
+					n.Attr[i].Val = rewriteSrcsetValue(n.Attr[i].Val, baseURL, uploaded)
 				}
-				n.Attr = attrs
 			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {

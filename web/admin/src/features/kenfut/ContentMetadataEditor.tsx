@@ -577,17 +577,19 @@ export default function ContentMetadataEditor({
                       }
                       label={t('kenfut.metadata.rawHtmlHideHeader')}
                     />
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={Boolean(value.raw_html_full_width)}
-                          onChange={(_, checked) =>
-                            update('raw_html_full_width', checked)
-                          }
-                        />
-                      }
-                      label={t('kenfut.metadata.rawHtmlFullWidth')}
-                    />
+                    {isArticleChannel && (
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            checked={Boolean(value.raw_html_full_width)}
+                            onChange={(_, checked) =>
+                              update('raw_html_full_width', checked)
+                            }
+                          />
+                        }
+                        label={t('kenfut.metadata.rawHtmlFullWidth')}
+                      />
+                    )}
                   </Stack>
                   <Divider />
                 </>

@@ -101,6 +101,9 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     return BUSINESS_VERSION_PERMISSION.includes(license.edition!);
   }, [license]);
 
+  const nodeDetailRef = useRef(nodeDetail);
+  nodeDetailRef.current = nodeDetail;
+
   const debouncedUpdateSummary = useCallback(
     debounce((newSummary: string) => {
       putApiV1NodeDetail({
@@ -109,9 +112,13 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
         nav_id: defaultDetail.nav_id || '',
         summary: newSummary,
       }).then(() => {
-        updateDetail({
+        const latest = nodeDetailRef.current;
+        setNodeDetail({
+          ...latest,
+          updated_at: dayjs().format('YYYY-MM-DD HH:mm:ss'),
+          status: 1,
           meta: {
-            ...nodeDetail?.meta,
+            ...latest?.meta,
             summary: newSummary,
           },
         });
@@ -133,12 +140,14 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
   );
 
   const updateDetail = (value: V1NodeDetailResp) => {
-    setNodeDetail({
-      ...nodeDetail,
+    const next = {
+      ...nodeDetailRef.current,
       updated_at: dayjs().format('YYYY-MM-DD HH:mm:ss'),
       status: 1,
       ...value,
-    });
+    };
+    nodeDetailRef.current = next;
+    setNodeDetail(next);
   };
 
   const handleUpload = async (
@@ -219,19 +228,20 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     onAiWritingGetSuggestion: handleAiWritingGetSuggestion,
   });
 
-  const exportFile = (value: string, type: string) => {
+  const exportFile = (value: string, type: string, preserveRawHtml = false) => {
     if (!value) return;
-    const completed = completeIncompleteLinks(value);
-    let content = completed;
+    let content = preserveRawHtml ? value : completeIncompleteLinks(value);
     let mimeType = `text/${type}`;
     if (type === 'html') {
       mimeType = 'text/html;charset=utf-8';
-      const safeTitle = (nodeDetail?.name || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-      content = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8" />\n<title>${safeTitle}</title>\n</head>\n<body>\n${completed}\n</body>\n</html>`;
+      if (!preserveRawHtml) {
+        const safeTitle = (nodeDetail?.name || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+        content = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8" />\n<title>${safeTitle}</title>\n</head>\n<body>\n${content}\n</body>\n</html>`;
+      }
     } else if (type === 'md') {
       mimeType = 'text/markdown;charset=utf-8';
     }
@@ -248,10 +258,14 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
   const handleExport = useCallback(
     async (type: string) => {
       if (type === 'html') {
-        const value = editorRef.getHTML() || '';
-        exportFile(value, type);
+        if (isRawHtml) {
+          exportFile(nodeDetail?.content || '', type, true);
+        } else {
+          const value = editorRef.getHTML() || '';
+          exportFile(value, type);
+        }
       } else if (type === 'md') {
-        if (isMarkdown) {
+        if (isMarkdown || isRawHtml) {
           const value = nodeDetail?.content || '';
           exportFile(value, type);
         } else if (editorRef) {
@@ -260,13 +274,13 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
         }
       }
     },
-    [editorRef, nodeDetail?.content, nodeDetail?.name, isMarkdown],
+    [editorRef, nodeDetail?.content, nodeDetail?.name, isMarkdown, isRawHtml],
   );
 
   const checkIfEdited = useCallback(() => {
-    if (editorRef) {
+    if (editorRef || isRawHtml) {
       let value = nodeDetail?.content || '';
-      if (!isMarkdown) {
+      if (!isMarkdown && !isRawHtml) {
         value = editorRef.getContent() || '';
       }
       const currentSummary = summary;

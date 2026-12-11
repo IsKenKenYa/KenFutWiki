@@ -21,3 +21,11 @@ test('空内容或无图内容返回空数组', () => {
   assert.deepEqual(extractImagesFromContent(''), []);
   assert.deepEqual(extractImagesFromContent('<h1>标题</h1><p>纯文字</p>'), []);
 });
+
+test('解码 HTML 图片地址中的实体字符', () => {
+  const html =
+    '<img src="https://cdn.example.test/img.png?x=1&amp;token=abc&amp;sig=9" />';
+  assert.deepEqual(extractImagesFromContent(html), [
+    'https://cdn.example.test/img.png?x=1&token=abc&sig=9',
+  ]);
+});

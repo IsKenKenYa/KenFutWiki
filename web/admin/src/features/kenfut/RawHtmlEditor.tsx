@@ -136,28 +136,35 @@ const STARTER_TEMPLATES: Array<{
 ];
 
 function buildPreviewSrcDoc(rawHtml: string): string {
-  const safeBody = rawHtml
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(
-      /<meta\b[^>]*http-equiv\s*=\s*["']?\s*(?:content-security-policy|refresh)\b[^>]*>/gi,
-      '',
+  const trimmed = (rawHtml || '').trim();
+  const parser = new DOMParser();
+  const isFullDoc = /^<!doctype\s|^<html[\s>]/i.test(trimmed);
+  const doc = parser.parseFromString(
+    isFullDoc
+      ? trimmed
+      : `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${trimmed}</body></html>`,
+    'text/html',
+  );
+  doc
+    .querySelectorAll('script, object, embed, applet, base')
+    .forEach(node => node.remove());
+  doc
+    .querySelectorAll(
+      'meta[http-equiv="refresh" i], meta[http-equiv="content-security-policy" i]',
     )
-    .replace(/<base\b[^>]*>/gi, '');
+    .forEach(node => node.remove());
 
-  const headInject =
-    '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; base-uri \'self\'"><base target="_blank"><style data-kfw-preview="1">html,body{margin:0;padding:0;}</style>';
+  const head = doc.head || doc.documentElement;
+  const baseEl = doc.createElement('base');
+  baseEl.setAttribute('target', '_blank');
+  head.insertBefore(baseEl, head.firstChild);
 
-  const lower = safeBody.toLowerCase();
-  const isFullDoc = lower.includes('<html') || lower.includes('<!doctype');
-  if (!isFullDoc) {
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headInject}</head><body>${safeBody}</body></html>`;
-  }
-  const headMatch = safeBody.match(/<head\b[^>]*>/i);
-  if (headMatch && headMatch.index !== undefined) {
-    const pos = headMatch.index + headMatch[0].length;
-    return safeBody.slice(0, pos) + headInject + safeBody.slice(pos);
-  }
-  return `${headInject}${safeBody}`;
+  const styleEl = doc.createElement('style');
+  styleEl.setAttribute('data-kfw-preview', '1');
+  styleEl.textContent = 'html,body{margin:0;padding:0;}';
+  head.appendChild(styleEl);
+
+  return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }
 
 export default function RawHtmlEditor({
@@ -169,6 +176,8 @@ export default function RawHtmlEditor({
   const { kb_id } = useAppSelector(state => state.config);
   const viewRef = useRef<EditorView | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [device, setDevice] = useState<PreviewDevice>('desktop');
   const [templateAnchor, setTemplateAnchor] = useState<HTMLElement | null>(
@@ -220,13 +229,18 @@ export default function RawHtmlEditor({
 
   const handleRehostImages = async () => {
     if (!kb_id || !value.trim()) return;
+    const submittedValue = value;
     setRehosting(true);
     try {
       const result = await importExternalArticle({
         kb_id,
-        html: value,
+        html: submittedValue,
         format: 'raw_html',
       });
+      if (latestValueRef.current !== submittedValue) {
+        message.warning(t('kenfut.rawHtml.rehostSkippedChanged'));
+        return;
+      }
       if (result.content) {
         onChange(result.content);
       }
@@ -301,14 +315,28 @@ export default function RawHtmlEditor({
       >
         <Stack direction='row' alignItems='center' gap={0.75} flexWrap='wrap'>
           <Tooltip title={`${t('kenfut.rawHtml.undo')} (Ctrl/Cmd+Z)`}>
-            <Button size='small' variant='outlined' onClick={handleUndo}>
-              {t('kenfut.rawHtml.undo')}
-            </Button>
+            <span>
+              <Button
+                size='small'
+                variant='outlined'
+                disabled={viewMode === 'preview'}
+                onClick={handleUndo}
+              >
+                {t('kenfut.rawHtml.undo')}
+              </Button>
+            </span>
           </Tooltip>
           <Tooltip title={`${t('kenfut.rawHtml.redo')} (Ctrl/Cmd+Shift+Z)`}>
-            <Button size='small' variant='outlined' onClick={handleRedo}>
-              {t('kenfut.rawHtml.redo')}
-            </Button>
+            <span>
+              <Button
+                size='small'
+                variant='outlined'
+                disabled={viewMode === 'preview'}
+                onClick={handleRedo}
+              >
+                {t('kenfut.rawHtml.redo')}
+              </Button>
+            </span>
           </Tooltip>
           <Divider orientation='vertical' flexItem sx={{ mx: 0.5 }} />
           <Button
@@ -418,38 +446,37 @@ export default function RawHtmlEditor({
             viewMode === 'split' ? { xs: '1fr', lg: '1fr 1fr' } : '1fr',
         }}
       >
-        {viewMode !== 'preview' && (
-          <Box
-            sx={{
-              minHeight: 0,
-              overflow: 'auto',
-              borderRight: viewMode === 'split' ? '1px solid' : 'none',
-              borderColor: 'divider',
-              '& .cm-editor': {
-                height: '100%',
-                fontSize: '13px',
-              },
+        <Box
+          sx={{
+            display: viewMode === 'preview' ? 'none' : 'block',
+            minHeight: 0,
+            overflow: 'auto',
+            borderRight: viewMode === 'split' ? '1px solid' : 'none',
+            borderColor: 'divider',
+            '& .cm-editor': {
+              height: '100%',
+              fontSize: '13px',
+            },
+          }}
+        >
+          <CodeMirror
+            value={value}
+            height='100%'
+            extensions={extensions}
+            onChange={next => onChange(next)}
+            onCreateEditor={view => {
+              viewRef.current = view;
             }}
-          >
-            <CodeMirror
-              value={value}
-              height='100%'
-              extensions={extensions}
-              onChange={next => onChange(next)}
-              onCreateEditor={view => {
-                viewRef.current = view;
-              }}
-              placeholder={t('kenfut.rawHtml.placeholder')}
-              basicSetup={{
-                lineNumbers: true,
-                foldGutter: true,
-                highlightActiveLine: true,
-                autocompletion: true,
-                closeBrackets: true,
-              }}
-            />
-          </Box>
-        )}
+            placeholder={t('kenfut.rawHtml.placeholder')}
+            basicSetup={{
+              lineNumbers: true,
+              foldGutter: true,
+              highlightActiveLine: true,
+              autocompletion: true,
+              closeBrackets: true,
+            }}
+          />
+        </Box>
 
         {viewMode !== 'code' && (
           <Box

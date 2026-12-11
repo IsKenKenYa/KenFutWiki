@@ -1594,6 +1594,7 @@
       "noRemoteImages": "当前 HTML 中没有需要转存的外链图片",
       "rehostSuccess": "已转存 {{imported}} 张外链图片至本站",
       "rehostPartial": "已转存 {{imported}} 张图片，{{failed}} 张转存失败",
+      "rehostSkippedChanged": "图片转存期间源码已被修改，已保留当前编辑内容，请重新点击转存",
       "rehostFailed": "外链图片转存失败，请稍后重试",
       "modeCode": "仅代码",
       "modeSplit": "分屏",

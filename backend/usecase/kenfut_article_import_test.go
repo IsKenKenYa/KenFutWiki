@@ -179,3 +179,22 @@ func TestProcessExternalArticleRawHTMLPreservesStylesAndRehostsImages(t *testing
 		t.Fatalf("expected localized image with preserved class/style, got: %s", resp.Content)
 	}
 }
+
+func TestProcessExternalArticleRawHTMLFragmentStyleAndSrcset(t *testing.T) {
+	rawHTML := `<style>.lead { font-size: 20px; }</style><picture><source srcset="https://cdn.example.test/hero-2x.webp 2x"><img src="https://cdn.example.test/hero.png" srcset="https://cdn.example.test/hero-1x.png 1x, https://cdn.example.test/hero-2x.png 2x"></picture>`
+	uploader := func(_ context.Context, kbID, imageURL, _ string) (string, error) {
+		parts := strings.Split(imageURL, "/")
+		return kbID + "/" + parts[len(parts)-1], nil
+	}
+	resp, err := processExternalArticleHTML(context.Background(), "kb-frag", "", rawHTML, "raw_html", uploader)
+	if err != nil {
+		t.Fatalf("processExternalArticleHTML(fragment) failed: %v", err)
+	}
+	if !strings.Contains(resp.Content, "<style>.lead { font-size: 20px; }</style>") {
+		t.Fatalf("expected leading style preserved in fragment, got: %s", resp.Content)
+	}
+	if !strings.Contains(resp.Content, `/static-file/kb-frag/hero-2x.webp 2x`) ||
+		!strings.Contains(resp.Content, `/static-file/kb-frag/hero-1x.png 1x, /static-file/kb-frag/hero-2x.png 2x`) {
+		t.Fatalf("expected srcset entries localized with descriptors, got: %s", resp.Content)
+	}
+}

@@ -1594,6 +1594,7 @@
       "noRemoteImages": "No remote images found to rehost",
       "rehostSuccess": "Rehosted {{imported}} remote images",
       "rehostPartial": "Rehosted {{imported}} images; {{failed}} failed",
+      "rehostSkippedChanged": "Source code changed while rehosting images; kept your current edits",
       "rehostFailed": "Failed to rehost remote images",
       "modeCode": "Code",
       "modeSplit": "Split",

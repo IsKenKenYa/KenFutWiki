@@ -105,10 +105,20 @@ func isDangerousMetaTag(n *html.Node, tag string) bool {
 }
 
 func sanitizeRawHTMLAttrs(n *html.Node) {
+	tag := strings.ToLower(n.Data)
 	filtered := make([]html.Attribute, 0, len(n.Attr))
 	for _, attr := range n.Attr {
 		key := strings.ToLower(strings.TrimSpace(attr.Key))
 		if strings.HasPrefix(key, "on") {
+			continue
+		}
+		if tag == "iframe" && key == "srcdoc" {
+			// 递归清洗嵌套 iframe 的 srcdoc，防止通过嵌套文档绕过脚本剥离
+			filtered = append(filtered, html.Attribute{
+				Namespace: attr.Namespace,
+				Key:       attr.Key,
+				Val:       SanitizeRawHTMLNoScripts(attr.Val),
+			})
 			continue
 		}
 		if isURLAttr(key) && isDangerousURLScheme(attr.Val) {
@@ -143,7 +153,21 @@ func isDangerousURLScheme(val string) bool {
 		strings.HasPrefix(normalized, "data:text/html")
 }
 
-// ExtractPlainTextFromHTML 从完整或片段 HTML 中提取可见纯文本，跳过 style/script/svg 等非正文节点。
+func isBlockBoundaryTag(tag string) bool {
+	switch tag {
+	case "p", "div", "section", "article", "header", "footer", "nav", "main", "aside",
+		"h1", "h2", "h3", "h4", "h5", "h6",
+		"ul", "ol", "li", "dl", "dt", "dd",
+		"table", "thead", "tbody", "tfoot", "tr", "td", "th",
+		"blockquote", "pre", "figure", "figcaption", "br", "hr", "title":
+		return true
+	default:
+		return false
+	}
+}
+
+// ExtractPlainTextFromHTML 从完整或片段 HTML 中提取可见纯文本，跳过 style/script/svg 等非正文节点，
+// 仅在块级元素边界插入空格，保留行内标签分隔的连续搜索词。
 func ExtractPlainTextFromHTML(raw string) string {
 	if strings.TrimSpace(raw) == "" {
 		return ""
@@ -152,24 +176,34 @@ func ExtractPlainTextFromHTML(raw string) string {
 	if err != nil {
 		return ""
 	}
-	var parts []string
+	var sb strings.Builder
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode {
-			switch strings.ToLower(n.Data) {
+			tag := strings.ToLower(n.Data)
+			switch tag {
 			case "script", "style", "noscript", "template", "svg":
 				return
 			}
+			isBlock := isBlockBoundaryTag(tag)
+			if isBlock {
+				sb.WriteByte(' ')
+			}
+			for child := n.FirstChild; child != nil; child = child.NextSibling {
+				walk(child)
+			}
+			if isBlock {
+				sb.WriteByte(' ')
+			}
+			return
 		}
 		if n.Type == html.TextNode {
-			if text := strings.TrimSpace(n.Data); text != "" {
-				parts = append(parts, text)
-			}
+			sb.WriteString(n.Data)
 		}
 		for child := n.FirstChild; child != nil; child = child.NextSibling {
 			walk(child)
 		}
 	}
 	walk(doc)
-	return strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
+	return strings.Join(strings.Fields(sb.String()), " ")
 }

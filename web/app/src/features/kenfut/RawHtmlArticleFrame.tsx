@@ -12,68 +12,64 @@ interface RawHtmlArticleFrameProps {
 }
 
 const MIN_FRAME_HEIGHT = 240;
+const DEFAULT_STATIC_HEIGHT = 760;
 const MAX_FRAME_HEIGHT = 50000;
 
-function stripUserScriptsForClientDefense(raw: string): string {
-  return raw
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(
-      /<meta\b[^>]*http-equiv\s*=\s*["']?\s*(?:content-security-policy|refresh)\b[^>]*>/gi,
-      '',
-    )
-    .replace(/<base\b[^>]*>/gi, '');
-}
-
+// 使用浏览器原生 DOMParser 安全组装 iframe 文档，避免正则匹配 HTML 标签的边界缺陷。
 function buildSandboxedSrcDoc(
   rawHtml: string,
   frameId: string,
-  nonce: string,
   allowScripts: boolean,
 ): string {
-  const safeBody = allowScripts
-    ? rawHtml.replace(/<base\b[^>]*>/gi, '')
-    : stripUserScriptsForClientDefense(rawHtml);
+  const parser = new DOMParser();
+  const trimmed = (rawHtml || '').trim();
+  const isFullDoc = /^<!doctype\s|^<html[\s>]/i.test(trimmed);
+  const doc = parser.parseFromString(
+    isFullDoc
+      ? trimmed
+      : `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${trimmed}</body></html>`,
+    'text/html',
+  );
 
-  const cspMeta = allowScripts
-    ? ''
-    : `<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-${nonce}'; object-src 'none'; base-uri 'self'">`;
-
-  const baseAndReset = `${cspMeta}<base target="_blank"><style data-kfw-host="1">html,body{margin:0;padding:0;overflow-x:hidden;}</style>`;
-
-  const bridgeScript = `<script nonce="${nonce}">(function(){var id=${JSON.stringify(frameId)};function report(){var b=document.body,d=document.documentElement;var h=Math.max(b?b.scrollHeight:0,d?d.scrollHeight:0,b?b.offsetHeight:0,d?d.offsetHeight:0);if(h>0){parent.postMessage({type:'kfw-raw-html-height',id:id,height:h},'*');}}document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(!a)return;var targetId=a.getAttribute('href').slice(1);if(!targetId)return;var el=document.getElementById(targetId);if(el){e.preventDefault();el.scrollIntoView({behavior:'smooth'});}});if(typeof ResizeObserver!=='undefined'){var ro=new ResizeObserver(report);if(document.documentElement)ro.observe(document.documentElement);if(document.body)ro.observe(document.body);}if(typeof MutationObserver!=='undefined'&&document.documentElement){new MutationObserver(report).observe(document.documentElement,{childList:true,subtree:true,attributes:true});}window.addEventListener('load',report);setTimeout(report,60);setTimeout(report,300);report();})();</script>`;
-
-  const lower = safeBody.toLowerCase();
-  const isFullDoc = lower.includes('<html') || lower.includes('<!doctype');
-
-  if (!isFullDoc) {
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseAndReset}</head><body>${safeBody}${bridgeScript}</body></html>`;
+  doc.querySelectorAll('base').forEach(node => node.remove());
+  if (!allowScripts) {
+    doc
+      .querySelectorAll('script, object, embed, applet')
+      .forEach(node => node.remove());
+    doc
+      .querySelectorAll(
+        'meta[http-equiv="refresh" i], meta[http-equiv="content-security-policy" i]',
+      )
+      .forEach(node => node.remove());
   }
 
-  let doc = safeBody;
-  const headMatch = doc.match(/<head\b[^>]*>/i);
-  if (headMatch && headMatch.index !== undefined) {
-    const insertPos = headMatch.index + headMatch[0].length;
-    doc = doc.slice(0, insertPos) + baseAndReset + doc.slice(insertPos);
-  } else {
-    const htmlMatch = doc.match(/<html\b[^>]*>/i);
-    if (htmlMatch && htmlMatch.index !== undefined) {
-      const insertPos = htmlMatch.index + htmlMatch[0].length;
-      doc =
-        doc.slice(0, insertPos) +
-        `<head>${baseAndReset}</head>` +
-        doc.slice(insertPos);
-    } else {
-      doc = `${baseAndReset}${doc}`;
+  const head = doc.head || doc.documentElement;
+  const baseEl = doc.createElement('base');
+  baseEl.setAttribute('target', '_blank');
+  head.insertBefore(baseEl, head.firstChild);
+
+  const hostStyle = doc.createElement('style');
+  hostStyle.setAttribute('data-kfw-host', '1');
+  hostStyle.textContent = 'html,body{margin:0;padding:0;overflow-x:hidden;}';
+  head.appendChild(hostStyle);
+
+  // 仅当站点显式允许脚本时注入测量包裹层与高度上报脚本；
+  // 测量不受 iframe 视口高度影响的独立容器，避免反馈增高循环。
+  if (allowScripts && doc.body) {
+    const measureWrap = doc.createElement('div');
+    measureWrap.setAttribute('data-kfw-measure', '1');
+    measureWrap.setAttribute('style', 'display:flow-root;width:100%;');
+    while (doc.body.firstChild) {
+      measureWrap.appendChild(doc.body.firstChild);
     }
+    doc.body.appendChild(measureWrap);
+
+    const bridge = doc.createElement('script');
+    bridge.textContent = `(function(){var id=${JSON.stringify(frameId)};var last=0;var wrap=document.querySelector('[data-kfw-measure="1"]');function report(){if(!wrap)return;var h=Math.ceil(wrap.getBoundingClientRect().height);if(h>0&&h!==last){last=h;parent.postMessage({type:'kfw-raw-html-height',id:id,height:h},'*');}}document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(!a)return;var targetId=a.getAttribute('href').slice(1);if(!targetId)return;var el=document.getElementById(targetId);if(el){e.preventDefault();el.scrollIntoView({behavior:'smooth'});}});if(typeof ResizeObserver!=='undefined'&&wrap){new ResizeObserver(report).observe(wrap);}window.addEventListener('load',report);setTimeout(report,80);report();})();`;
+    doc.body.appendChild(bridge);
   }
 
-  const bodyCloseIdx = doc.toLowerCase().lastIndexOf('</body>');
-  if (bodyCloseIdx !== -1) {
-    doc = doc.slice(0, bodyCloseIdx) + bridgeScript + doc.slice(bodyCloseIdx);
-  } else {
-    doc += bridgeScript;
-  }
-  return doc;
+  return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }
 
 export default function RawHtmlArticleFrame({
@@ -89,31 +85,16 @@ export default function RawHtmlArticleFrame({
     [reactId],
   );
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const [height, setHeight] = useState(minHeight);
+  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
 
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
-    const bytes = new Uint8Array(12);
-    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-      crypto.getRandomValues(bytes);
-    } else {
-      for (let i = 0; i < bytes.length; i += 1) {
-        bytes[i] = Math.floor(Math.random() * 256);
-      }
-    }
-    const nonce = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(
-      '',
-    );
-    iframe.srcdoc = buildSandboxedSrcDoc(
-      html || '',
-      frameId,
-      nonce,
-      allowScripts,
-    );
+    iframe.srcdoc = buildSandboxedSrcDoc(html || '', frameId, allowScripts);
   }, [html, frameId, allowScripts]);
 
   useEffect(() => {
+    if (!allowScripts) return;
     const handleMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data as {
@@ -132,13 +113,22 @@ export default function RawHtmlArticleFrame({
       }
       const next = Math.min(
         MAX_FRAME_HEIGHT,
-        Math.max(minHeight, Math.ceil(data.height) + 4),
+        Math.max(minHeight, Math.ceil(data.height)),
       );
-      setHeight(next);
+      setMeasuredHeight(prev => (prev === next ? prev : next));
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [frameId, minHeight]);
+  }, [allowScripts, frameId, minHeight]);
+
+  // 未开启脚本时彻底不含 allow-scripts，由浏览器沙箱硬性禁止任何脚本执行
+  const sandboxValue = allowScripts
+    ? 'allow-scripts allow-popups allow-popups-to-escape-sandbox'
+    : 'allow-popups allow-popups-to-escape-sandbox';
+
+  const frameHeight = allowScripts
+    ? `${measuredHeight ?? Math.max(minHeight, DEFAULT_STATIC_HEIGHT)}px`
+    : 'clamp(560px, 78dvh, 960px)';
 
   return (
     <Box
@@ -159,15 +149,15 @@ export default function RawHtmlArticleFrame({
         component='iframe'
         ref={iframeRef}
         title={title || 'Custom HTML content'}
-        sandbox='allow-scripts allow-popups allow-popups-to-escape-sandbox'
+        sandbox={sandboxValue}
         referrerPolicy='no-referrer'
         sx={{
           display: 'block',
           inlineSize: '100%',
-          blockSize: `${height}px`,
+          blockSize: frameHeight,
           border: 0,
           backgroundColor: 'transparent',
-          overflow: 'hidden',
+          overflow: allowScripts ? 'hidden' : 'auto',
         }}
       />
     </Box>

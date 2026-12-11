@@ -60,12 +60,20 @@ func TestSanitizeRawHTMLNoScriptsFragment(t *testing.T) {
 }
 
 func TestExtractPlainTextFromHTML(t *testing.T) {
-	input := `<html><head><title>专题页</title><style>.a { color: red; }</style><script>const secret = 1;</script></head><body><h1>核心能力</h1><p>支持自定义排版</p><svg><text>ignored</text></svg></body></html>`
+	input := `<html><head><title>专题页</title><style>.a { color: red; }</style><script>const secret = 1;</script></head><body><h1>安装<strong>指南</strong></h1><p>支持<span>自定义</span>排版</p><svg><text>ignored</text></svg></body></html>`
 	got := ExtractPlainTextFromHTML(input)
 	if strings.Contains(got, "color: red") || strings.Contains(got, "secret") || strings.Contains(got, "ignored") {
 		t.Fatalf("expected non-content tags skipped, got: %q", got)
 	}
-	if !strings.Contains(got, "核心能力") || !strings.Contains(got, "支持自定义排版") {
-		t.Fatalf("expected visible text extracted, got: %q", got)
+	if !strings.Contains(got, "安装指南") || !strings.Contains(got, "支持自定义排版") {
+		t.Fatalf("expected inline tags not to break continuous words, got: %q", got)
+	}
+}
+
+func TestSanitizeRawHTMLNestedIframeSrcdoc(t *testing.T) {
+	input := `<div><iframe srcdoc="<p>ok</p><script>alert(1)</script>"></iframe></div>`
+	out := SanitizeRawHTMLNoScripts(input)
+	if strings.Contains(strings.ToLower(out), "alert(1)") || strings.Contains(strings.ToLower(out), "&lt;script") {
+		t.Fatalf("expected nested iframe srcdoc script removed, got: %s", out)
 	}
 }

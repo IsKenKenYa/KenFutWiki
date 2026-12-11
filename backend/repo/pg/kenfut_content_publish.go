@@ -161,7 +161,7 @@ func snapshotContentMetadata(tx *gorm.DB, node domain.Node, snapshot domain.Node
 			return errors.New("slug is already reserved")
 		}
 	}
-	searchText := ContentSearchText(snapshot.Name, snapshot.Meta.Summary, snapshot.Content, metadata)
+	searchText := ContentSearchTextByType(snapshot.Name, snapshot.Meta.Summary, snapshot.Content, snapshot.Meta.ContentType, metadata)
 	extension := domain.KenFutContentRelease{NodeReleaseID: snapshot.ID, NodeID: node.ID, KBID: node.KBID, Metadata: metadata, SearchText: searchText, CreatedAt: snapshot.UpdatedAt}
 	return tx.Create(&extension).Error
 }
@@ -169,10 +169,19 @@ func snapshotContentMetadata(tx *gorm.DB, node domain.Node, snapshot domain.Node
 // ContentSearchText stores normalized text once at publication rather than
 // stripping markup for each query. Chinese substrings work without tokenizers.
 func ContentSearchText(title, summary, content string, metadata domain.KenFutContentMetadata) string {
+	return ContentSearchTextByType(title, summary, content, "", metadata)
+}
+
+// ContentSearchTextByType 按已保存的内容类型选择解析方式，避免 Markdown 自动链接误走 HTML 解析。
+func ContentSearchTextByType(title, summary, content, contentType string, metadata domain.KenFutContentMetadata) string {
 	var plain string
-	if utils.IsLikelyHTML(content) {
+	switch contentType {
+	case domain.ContentTypeHTML, domain.ContentTypeRawHTML:
 		plain = utils.ExtractPlainTextFromHTML(content)
-	} else {
+	case domain.ContentTypeMD:
+		rendered := markdown.ToHTML([]byte(content), nil, nil)
+		plain = stdhtml.UnescapeString(bluemonday.StrictPolicy().Sanitize(string(rendered)))
+	default:
 		rendered := markdown.ToHTML([]byte(content), nil, nil)
 		plain = stdhtml.UnescapeString(bluemonday.StrictPolicy().Sanitize(string(rendered)))
 	}
