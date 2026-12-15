@@ -446,8 +446,8 @@ func (u *MCPUsecase) CreateDoc(ctx context.Context, kbID string, req *domain.MCP
 		if contentType == "" {
 			contentType = domain.ContentTypeMD
 		}
-		if contentType != domain.ContentTypeMD && contentType != domain.ContentTypeHTML {
-			return nil, fmt.Errorf("%w: content_type must be md or html", domain.ErrMCPInvalidArgument)
+		if contentType != domain.ContentTypeMD && contentType != domain.ContentTypeHTML && contentType != domain.ContentTypeRawHTML {
+			return nil, fmt.Errorf("%w: content_type must be md, html, or raw_html", domain.ErrMCPInvalidArgument)
 		}
 		lang := req.Lang
 		if lang == "" {
@@ -517,8 +517,8 @@ func (u *MCPUsecase) UpdateDoc(ctx context.Context, kbID string, req *domain.MCP
 		}
 		if req.ContentType != nil {
 			contentType := strings.ToLower(strings.TrimSpace(*req.ContentType))
-			if contentType != domain.ContentTypeMD && contentType != domain.ContentTypeHTML {
-				return nil, fmt.Errorf("%w: content_type must be md or html", domain.ErrMCPInvalidArgument)
+			if contentType != domain.ContentTypeMD && contentType != domain.ContentTypeHTML && contentType != domain.ContentTypeRawHTML {
+				return nil, fmt.Errorf("%w: content_type must be md, html, or raw_html", domain.ErrMCPInvalidArgument)
 			}
 			if current.Meta.ContentType != "" && current.Meta.ContentType != contentType {
 				return nil, fmt.Errorf("%w: content_type cannot be changed after it is set", domain.ErrMCPInvalidArgument)
