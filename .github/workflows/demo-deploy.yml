@@ -219,15 +219,26 @@ jobs:
               echo "✓ $img"
             done
 
-            # 静态资源同步到对象存储：ASSET_PREFIX 已配置时（如雨云桶公开
-            # 域名），把 app 容器内 dist/static 镜像到桶 _next/static 路径，
-            # 页面 JS/CSS/字体整体走 OSS，源站低上行带宽不再是瓶颈。
-            if [ -n "${ASSET_PREFIX:-}" ]; then
+            # 静态资源同步到对象存储：服务器 .env 的 ASSET_PREFIX 已配置时
+            # （如雨云桶公开域名），把 app 容器内 dist/static 镜像到桶
+            # _next/static 路径，页面 JS/CSS/字体整体走 OSS，源站低上行
+            # 带宽不再是瓶颈。
+            #
+            # 同步后探测桶上探测对象的可达性：
+            #   200            → 保留桶前缀（JS/CSS/图片跨域无碍；字体跨域
+            #                    被拒时浏览器自动回落 font-family 栈的系统
+            #                    字体，页面功能无损）
+            #   非 200（桶不可公开读等）→ ASSET_PREFIX 置空回源站反代路径，
+            #                    避免整站资源 404 白屏
+            AP_VAL=$(grep -E "^ASSET_PREFIX=" .env | cut -d= -f2- || true)
+            if [ -n "$AP_VAL" ]; then
               rm -rf .asset-sync && mkdir -p .asset-sync
               docker compose -f ${{ env.COMPOSE_FILE }} create --build app >/dev/null 2>&1 || \
                 docker compose -f ${{ env.COMPOSE_FILE }} create app >/dev/null
               docker cp kenfutwiki-demo-app:/app/app/dist/static .asset-sync/
               docker rm kenfutwiki-demo-app >/dev/null
+              mkdir -p .asset-sync/static/__probe
+              echo ok > .asset-sync/static/__probe/ok.txt
               mc_pull() {
                 for p in dockerproxy.net docker.1ms.run hub.rat.dev; do
                   docker pull "$p/minio/mc" >/dev/null 2>&1 && { MC_IMAGE="$p/minio/mc"; return 0; }
@@ -251,6 +262,25 @@ jobs:
                 "$MC_IMAGE" anonymous set download "demo/$BUCKET/_next/static"
               echo "静态资源已同步至桶 $BUCKET/_next/static"
               rm -rf .asset-sync
+            fi
+
+            # 依据探测结果回写 ASSET_PREFIX：
+            #   桶可公开读（200）→ 指向桶公开域名
+            #   桶不可公开读    → 置空，回源站反代路径（避免整站资源 404 白屏）
+            PROBE_OK=0
+            if [ -n "${S3_PUBLIC_URL:-}" ]; then
+              sleep 3
+              CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 \
+                "$S3_PUBLIC_URL/_next/static/__probe/ok.txt" || echo 000)
+              [ "$CODE" = "200" ] && PROBE_OK=1
+              echo "探测 $S3_PUBLIC_URL/_next/static/__probe/ok.txt -> $CODE"
+            fi
+            if [ "$PROBE_OK" = "1" ]; then
+              sed -i "s|^ASSET_PREFIX=.*|ASSET_PREFIX=$AP_VAL|" .env
+              echo "ASSET_PREFIX 已指向对象存储：$AP_VAL"
+            else
+              sed -i "s|^ASSET_PREFIX=.*|ASSET_PREFIX=|" .env
+              echo "对象存储探测未通过，ASSET_PREFIX 已回退源站反代路径"
             fi
 
             docker compose -f ${{ env.COMPOSE_FILE }} up -d --remove-orphans
