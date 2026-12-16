@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -444,6 +445,52 @@ func (u *AppUsecase) GetLarkBotClient(appID string) (*lark.LarkClient, bool) {
 	defer u.larkMutex.RUnlock()
 	client, ok := u.larkBots[appID]
 	return client, ok
+}
+
+// UpdateWebThemeAndStyle 仅更新公开站的非敏感视觉风格字段，保留脚本开关与其他配置不变。
+func (u *AppUsecase) UpdateWebThemeAndStyle(ctx context.Context, kbID string, req *domain.MCPUpdateSiteStyleReq) (*domain.MCPSiteStyleResp, error) {
+	app, err := u.repo.GetOrCreateAppByKBIDAndType(ctx, kbID, domain.AppTypeWeb)
+	if err != nil {
+		return nil, err
+	}
+	settings := app.Settings
+	style := settings.ThemeAndStyle
+	if req.DocWidth != nil {
+		w := strings.TrimSpace(*req.DocWidth)
+		if w != "" && w != "full" && w != "wide" && w != "normal" {
+			return nil, fmt.Errorf("%w: doc_width must be full, wide, or normal", domain.ErrMCPInvalidArgument)
+		}
+		style.DocWidth = w
+	}
+	if req.BlogListStyle != nil {
+		style.BlogListStyle = strings.TrimSpace(*req.BlogListStyle)
+	}
+	if req.BlogDetailStyle != nil {
+		style.BlogDetailStyle = strings.TrimSpace(*req.BlogDetailStyle)
+	}
+	if req.DocStyle != nil {
+		style.DocStyle = strings.TrimSpace(*req.DocStyle)
+	}
+	if req.ContentDistinction != nil {
+		style.ContentDistinction = strings.TrimSpace(*req.ContentDistinction)
+	}
+	if err := style.Validate(); err != nil {
+		return nil, fmt.Errorf("%w: %v", domain.ErrMCPInvalidArgument, err)
+	}
+	settings.ThemeAndStyle = style
+	if err := u.repo.UpdateApp(ctx, app.ID, kbID, &domain.UpdateAppReq{
+		KbID:     kbID,
+		Settings: &settings,
+	}); err != nil {
+		return nil, err
+	}
+	return &domain.MCPSiteStyleResp{
+		DocWidth:           style.DocWidth,
+		BlogListStyle:      style.BlogListStyle,
+		BlogDetailStyle:    style.BlogDetailStyle,
+		DocStyle:           style.DocStyle,
+		ContentDistinction: style.ContentDistinction,
+	}, nil
 }
 
 func (u *AppUsecase) GetAppDetailByKBIDAndAppType(ctx context.Context, kbID string, appType domain.AppType) (*domain.AppDetailResp, error) {

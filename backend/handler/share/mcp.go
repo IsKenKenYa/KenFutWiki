@@ -26,29 +26,38 @@ import (
 const mcpToolCallResponseLimit = 64 * 1024
 
 var mcpToolScopes = map[string]domain.MCPScope{
-	"get_wiki_info":       domain.MCPScopeRead,
-	"list_navs":           domain.MCPScopeRead,
-	"list_docs":           domain.MCPScopeRead,
-	"get_doc":             domain.MCPScopeRead,
-	"search_docs":         domain.MCPScopeRead,
-	"list_releases":       domain.MCPScopeRead,
-	"list_doc_versions":   domain.MCPScopeRead,
-	"get_doc_version":     domain.MCPScopeRead,
-	"create_nav":          domain.MCPScopeWrite,
-	"update_nav":          domain.MCPScopeWrite,
-	"delete_nav":          domain.MCPScopeWrite,
-	"create_doc":          domain.MCPScopeWrite,
-	"update_doc":          domain.MCPScopeWrite,
-	"move_doc":            domain.MCPScopeWrite,
-	"delete_doc":          domain.MCPScopeWrite,
-	"restore_doc_version": domain.MCPScopeWrite,
-	"upload_asset":        domain.MCPScopeWrite,
-	"publish_docs":        domain.MCPScopePublish,
-	"list_comments":       domain.MCPScopeOps,
-	"moderate_comment":    domain.MCPScopeOps,
-	"list_contributions":  domain.MCPScopeOps,
-	"audit_contribution":  domain.MCPScopeOps,
-	"get_stats":           domain.MCPScopeOps,
+	"get_wiki_info":           domain.MCPScopeRead,
+	"list_navs":               domain.MCPScopeRead,
+	"list_docs":               domain.MCPScopeRead,
+	"get_doc":                 domain.MCPScopeRead,
+	"search_docs":             domain.MCPScopeRead,
+	"list_releases":           domain.MCPScopeRead,
+	"list_doc_versions":       domain.MCPScopeRead,
+	"get_doc_version":         domain.MCPScopeRead,
+	"create_nav":              domain.MCPScopeWrite,
+	"update_nav":              domain.MCPScopeWrite,
+	"delete_nav":              domain.MCPScopeWrite,
+	"create_doc":              domain.MCPScopeWrite,
+	"update_doc":              domain.MCPScopeWrite,
+	"move_doc":                domain.MCPScopeWrite,
+	"delete_doc":              domain.MCPScopeWrite,
+	"restore_doc_version":     domain.MCPScopeWrite,
+	"upload_asset":            domain.MCPScopeWrite,
+	"publish_docs":            domain.MCPScopePublish,
+	"list_comments":           domain.MCPScopeOps,
+	"moderate_comment":        domain.MCPScopeOps,
+	"list_contributions":      domain.MCPScopeOps,
+	"audit_contribution":      domain.MCPScopeOps,
+	"get_stats":               domain.MCPScopeOps,
+	"get_content_metadata":    domain.MCPScopeRead,
+	"update_content_metadata": domain.MCPScopeWrite,
+	"list_articles":           domain.MCPScopeRead,
+	"create_folder":           domain.MCPScopeWrite,
+	"import_article":          domain.MCPScopeWrite,
+	"get_site_style":          domain.MCPScopeRead,
+	"update_site_style":       domain.MCPScopeOps,
+	"list_trash":              domain.MCPScopeRead,
+	"restore_from_trash":      domain.MCPScopeWrite,
 }
 
 type MCPServerHandler struct {
@@ -83,7 +92,7 @@ func NewMCPServerHandler(
 		"kenfut-wiki",
 		serverVersion(),
 		server.WithToolCapabilities(false),
-		server.WithInstructions("Use list_navs/list_docs/search_docs to locate content, get_doc to read it, update_doc to edit a draft, and publish_docs to publish. Writes require an API token. Respect content_type; Markdown is the preferred format for edits."),
+		server.WithInstructions("Use list_navs/list_docs/list_articles/search_docs to locate content, get_doc and get_content_metadata to read body and display settings, create_doc/update_doc/update_content_metadata/import_article to edit drafts, get_site_style/update_site_style for non-sensitive site styling, and publish_docs to publish. Writes require an API token. Respect content_type (md, html, raw_html)."),
 		server.WithToolFilter(h.filterTools),
 		server.WithToolHandlerMiddleware(h.toolMiddleware),
 	)
@@ -526,6 +535,8 @@ func (h *MCPServerHandler) registerTools(s *server.MCPServer) {
 		mcp.WithNumber("days", mcp.Description("1, 7, 30, or 90; default 30")),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), h.getStats)
+
+	h.registerContentOpsTools(s)
 }
 
 func (h *MCPServerHandler) getWikiInfo(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {

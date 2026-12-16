@@ -222,7 +222,7 @@ func createApp() (*App, error) {
 	shareCaptchaHandler := share.NewShareCaptchaHandler(baseHandler, echo, logger)
 	openapiV1Handler := share.NewOpenapiV1Handler(echo, baseHandler, logger, authUsecase, appUsecase)
 	shareCommonHandler := share.NewShareCommonHandler(echo, baseHandler, logger, fileUsecase, appUsecase)
-	mcpUsecase := usecase.NewMCPUsecase(nodeRepository, navRepository, mcpRepository, nodeUsecase, navUsecase, knowledgeBaseUsecase, fileUsecase, commentUsecase, contributeUsecase, statUseCase, ragService, logger)
+	mcpUsecase := usecase.NewMCPUsecase(nodeRepository, navRepository, mcpRepository, nodeUsecase, navUsecase, knowledgeBaseUsecase, fileUsecase, commentUsecase, contributeUsecase, statUseCase, kenFutContentRepository, kenFutContentUsecase, appUsecase, ragService, logger)
 	mcpServerHandler := share.NewMCPServerHandler(echo, logger, appUsecase, knowledgeBaseUsecase, mcpUsecase, apiTokenRepo, mcpRepository)
 	shareContributeHandler := share.NewShareContributeHandler(echo, baseHandler, logger, contributeUsecase)
 	shareSSOHandler := share.NewShareSSOHandler(echo, baseHandler, logger, authUsecase)

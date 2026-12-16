@@ -185,19 +185,20 @@ type MCPDocSearchResp struct {
 }
 
 type MCPDocDetail struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Type        NodeType   `json:"type"`
-	Status      NodeStatus `json:"status"`
-	NavID       string     `json:"nav_id"`
-	ParentID    string     `json:"parent_id"`
-	Lang        string     `json:"lang"`
-	Content     string     `json:"content"`
-	ContentType string     `json:"content_type"`
-	Emoji       string     `json:"emoji"`
-	Summary     string     `json:"summary"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	VersionID   string     `json:"version_id,omitempty"`
+	ID          string                 `json:"id"`
+	Name        string                 `json:"name"`
+	Type        NodeType               `json:"type"`
+	Status      NodeStatus             `json:"status"`
+	NavID       string                 `json:"nav_id"`
+	ParentID    string                 `json:"parent_id"`
+	Lang        string                 `json:"lang"`
+	Content     string                 `json:"content"`
+	ContentType string                 `json:"content_type"`
+	Emoji       string                 `json:"emoji"`
+	Summary     string                 `json:"summary"`
+	UpdatedAt   time.Time              `json:"updated_at"`
+	VersionID   string                 `json:"version_id,omitempty"`
+	Metadata    *KenFutContentMetadata `json:"metadata,omitempty"`
 }
 
 type MCPGetDocReq struct {
@@ -297,6 +298,62 @@ type MCPUploadAssetReq struct {
 	Filename      string
 	ContentBase64 string
 	MimeType      string
+}
+
+type MCPUpdateContentMetadataReq struct {
+	NodeID            string
+	Channel           *string
+	Slug              *string
+	CoverURL          *string
+	AuthorName        *string
+	AuthorAvatar      *string
+	DisplayDate       *string
+	Category          *string
+	Tags              *[]string
+	Featured          *bool
+	FeaturedOrder     *int
+	RelatedNodeIDs    *[]string
+	CTAs              *[]KenFutCTA
+	ArticleStyle      *string
+	RawHTMLHideHeader *bool
+	RawHTMLFullWidth  *bool
+	RawHTMLPadding    *string
+	IdempotencyKey    string
+}
+
+type MCPCreateFolderReq struct {
+	NavID          string
+	ParentID       string
+	Name           string
+	Emoji          string
+	Position       *float64
+	IdempotencyKey string
+}
+
+type MCPImportArticleReq struct {
+	URL    string
+	HTML   string
+	Format string
+}
+
+type MCPSiteStyleResp struct {
+	DocWidth           string `json:"doc_width"`
+	BlogListStyle      string `json:"blog_list_style"`
+	BlogDetailStyle    string `json:"blog_detail_style"`
+	DocStyle           string `json:"doc_style"`
+	ContentDistinction string `json:"content_distinction"`
+}
+
+type MCPUpdateSiteStyleReq struct {
+	DocWidth           *string
+	BlogListStyle      *string
+	BlogDetailStyle    *string
+	DocStyle           *string
+	ContentDistinction *string
+}
+
+type MCPRestoreTrashReq struct {
+	NodeIDs []string
 }
 
 type MCPModerateCommentReq struct {

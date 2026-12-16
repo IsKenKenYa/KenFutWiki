@@ -29,12 +29,21 @@ func TestMCPBearerToken(t *testing.T) {
 
 func TestMCPToolScopes(t *testing.T) {
 	cases := map[string]domain.MCPScope{
-		"get_doc":            domain.MCPScopeRead,
-		"update_doc":         domain.MCPScopeWrite,
-		"publish_docs":       domain.MCPScopePublish,
-		"moderate_comment":   domain.MCPScopeOps,
-		"get_stats":          domain.MCPScopeOps,
-		"audit_contribution": domain.MCPScopeOps,
+		"get_doc":                 domain.MCPScopeRead,
+		"update_doc":              domain.MCPScopeWrite,
+		"publish_docs":            domain.MCPScopePublish,
+		"moderate_comment":        domain.MCPScopeOps,
+		"get_stats":               domain.MCPScopeOps,
+		"audit_contribution":      domain.MCPScopeOps,
+		"get_content_metadata":    domain.MCPScopeRead,
+		"update_content_metadata": domain.MCPScopeWrite,
+		"list_articles":           domain.MCPScopeRead,
+		"create_folder":           domain.MCPScopeWrite,
+		"import_article":          domain.MCPScopeWrite,
+		"get_site_style":          domain.MCPScopeRead,
+		"update_site_style":       domain.MCPScopeOps,
+		"list_trash":              domain.MCPScopeRead,
+		"restore_from_trash":      domain.MCPScopeWrite,
 	}
 	for tool, expected := range cases {
 		if actual, ok := mcpToolScopes[tool]; !ok || actual != expected {

@@ -21,18 +21,21 @@ import (
 )
 
 type MCPUsecase struct {
-	nodeRepo          *pg.NodeRepository
-	navRepo           *pg.NavRepository
-	mcpRepo           *pg.MCPRepository
-	nodeUsecase       *NodeUsecase
-	navUsecase        *NavUsecase
-	kbUsecase         *KnowledgeBaseUsecase
-	fileUsecase       *FileUsecase
-	commentUsecase    *CommentUsecase
-	contributeUsecase *ContributeUsecase
-	statUsecase       *StatUseCase
-	ragService        rag.RAGService
-	logger            *log.Logger
+	nodeRepo             *pg.NodeRepository
+	navRepo              *pg.NavRepository
+	mcpRepo              *pg.MCPRepository
+	nodeUsecase          *NodeUsecase
+	navUsecase           *NavUsecase
+	kbUsecase            *KnowledgeBaseUsecase
+	fileUsecase          *FileUsecase
+	commentUsecase       *CommentUsecase
+	contributeUsecase    *ContributeUsecase
+	statUsecase          *StatUseCase
+	kenfutContentRepo    *pg.KenFutContentRepository
+	kenfutContentUsecase *KenFutContentUsecase
+	appUsecase           *AppUsecase
+	ragService           rag.RAGService
+	logger               *log.Logger
 }
 
 func NewMCPUsecase(
@@ -46,22 +49,28 @@ func NewMCPUsecase(
 	commentUsecase *CommentUsecase,
 	contributeUsecase *ContributeUsecase,
 	statUsecase *StatUseCase,
+	kenfutContentRepo *pg.KenFutContentRepository,
+	kenfutContentUsecase *KenFutContentUsecase,
+	appUsecase *AppUsecase,
 	ragService rag.RAGService,
 	logger *log.Logger,
 ) *MCPUsecase {
 	return &MCPUsecase{
-		nodeRepo:          nodeRepo,
-		navRepo:           navRepo,
-		mcpRepo:           mcpRepo,
-		nodeUsecase:       nodeUsecase,
-		navUsecase:        navUsecase,
-		kbUsecase:         kbUsecase,
-		fileUsecase:       fileUsecase,
-		commentUsecase:    commentUsecase,
-		contributeUsecase: contributeUsecase,
-		statUsecase:       statUsecase,
-		ragService:        ragService,
-		logger:            logger.WithModule("usecase.mcp"),
+		nodeRepo:             nodeRepo,
+		navRepo:              navRepo,
+		mcpRepo:              mcpRepo,
+		nodeUsecase:          nodeUsecase,
+		navUsecase:           navUsecase,
+		kbUsecase:            kbUsecase,
+		fileUsecase:          fileUsecase,
+		commentUsecase:       commentUsecase,
+		contributeUsecase:    contributeUsecase,
+		statUsecase:          statUsecase,
+		kenfutContentRepo:    kenfutContentRepo,
+		kenfutContentUsecase: kenfutContentUsecase,
+		appUsecase:           appUsecase,
+		ragService:           ragService,
+		logger:               logger.WithModule("usecase.mcp"),
 	}
 }
 
@@ -222,6 +231,11 @@ func (u *MCPUsecase) GetDoc(ctx context.Context, kbID string, req *domain.MCPGet
 			detail.Content = converted
 			detail.ContentType = domain.ContentTypeMD
 		}
+		if u.kenfutContentRepo != nil {
+			if meta, err := u.kenfutContentRepo.GetDraft(ctx, kbID, node.ID); err == nil && meta != nil {
+				detail.Metadata = meta
+			}
+		}
 		return detail, nil
 	case "published":
 		release, err := u.nodeRepo.GetLatestNodeReleaseByNodeID(ctx, req.NodeID)
@@ -263,6 +277,11 @@ func (u *MCPUsecase) GetDoc(ctx context.Context, kbID string, req *domain.MCPGet
 			}
 			detail.Content = converted
 			detail.ContentType = domain.ContentTypeMD
+		}
+		if u.kenfutContentRepo != nil {
+			if meta, err := u.kenfutContentRepo.GetDraft(ctx, kbID, release.NodeID); err == nil && meta != nil {
+				detail.Metadata = meta
+			}
 		}
 		return detail, nil
 	default:

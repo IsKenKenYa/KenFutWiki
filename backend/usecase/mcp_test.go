@@ -51,3 +51,32 @@ func TestTruncateRunes(t *testing.T) {
 		t.Fatalf("truncateRunes changed a short string: %q", got)
 	}
 }
+
+func TestApplyContentMetadataPatchPreservesOmittedFields(t *testing.T) {
+	hide := true
+	base := domain.KenFutContentMetadata{
+		NodeID:            "node-1",
+		Channel:           "article",
+		Slug:              "launch-page",
+		Category:          "产品动态",
+		Tags:              []string{"发布"},
+		Featured:          true,
+		RawHTMLHideHeader: &hide,
+		RawHTMLFullWidth:  true,
+		RawHTMLPadding:    "compact",
+	}
+	padding := "none"
+	merged := ApplyContentMetadataPatch(base, &domain.MCPUpdateContentMetadataReq{
+		NodeID:         "node-1",
+		RawHTMLPadding: &padding,
+	})
+	if merged.Channel != "article" || merged.Slug != "launch-page" || merged.Category != "产品动态" || !merged.Featured || !merged.RawHTMLFullWidth {
+		t.Fatalf("expected omitted fields to be preserved, got: %+v", merged)
+	}
+	if merged.RawHTMLPadding != "none" {
+		t.Fatalf("expected RawHTMLPadding=none, got %q", merged.RawHTMLPadding)
+	}
+	if err := NormalizeKenFutContentMetadata(&merged); err != nil {
+		t.Fatalf("NormalizeKenFutContentMetadata failed: %v", err)
+	}
+}
