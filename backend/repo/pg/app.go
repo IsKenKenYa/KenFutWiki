@@ -2,6 +2,7 @@ package pg
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/google/uuid"
@@ -45,6 +46,35 @@ func (r *AppRepository) UpdateApp(ctx context.Context, id, kbId string, appReque
 		updateMap["settings"] = appRequest.Settings
 	}
 	return r.db.WithContext(ctx).Model(&domain.App{}).Where("id = ? and kb_id = ?", id, kbId).Updates(updateMap).Error
+}
+
+// PatchThemeAndStyle 原子合并 settings.theme_and_style 中指定的字段，不覆写并发修改的其他配置键。
+func (r *AppRepository) PatchThemeAndStyle(ctx context.Context, id, kbID string, fields map[string]any) (*domain.ThemeAndStyle, error) {
+	patchJSON, err := json.Marshal(fields)
+	if err != nil {
+		return nil, err
+	}
+	var updated domain.App
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&domain.App{}).
+			Where("id = ? AND kb_id = ?", id, kbID).
+			Update("settings", gorm.Expr(
+				"jsonb_set(COALESCE(settings, '{}'::jsonb), '{theme_and_style}', COALESCE(settings->'theme_and_style', '{}'::jsonb) || ?::jsonb, true)",
+				string(patchJSON),
+			))
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.Model(&domain.App{}).Where("id = ? AND kb_id = ?", id, kbID).First(&updated).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	style := updated.Settings.ThemeAndStyle
+	return &style, nil
 }
 
 func (r *AppRepository) DeleteApp(ctx context.Context, id, kbId string) error {

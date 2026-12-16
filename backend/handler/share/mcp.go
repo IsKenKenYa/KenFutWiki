@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v4/middleware"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"gorm.io/gorm"
@@ -56,7 +57,7 @@ var mcpToolScopes = map[string]domain.MCPScope{
 	"import_article":          domain.MCPScopeWrite,
 	"get_site_style":          domain.MCPScopeRead,
 	"update_site_style":       domain.MCPScopeOps,
-	"list_trash":              domain.MCPScopeRead,
+	"list_trash":              domain.MCPScopeWrite,
 	"restore_from_trash":      domain.MCPScopeWrite,
 }
 
@@ -99,7 +100,7 @@ func NewMCPServerHandler(
 	h.registerTools(mcpServer)
 	h.httpServer = server.NewStreamableHTTPServer(mcpServer, server.WithStateLess(true))
 
-	e.Any("/mcp", echo.WrapHandler(h.httpServer), h.authenticate)
+	e.Any("/mcp", echo.WrapHandler(h.httpServer), middleware.BodyLimit("6M"), h.authenticate)
 	return h
 }
 
@@ -218,15 +219,25 @@ func readOnlyMode() bool {
 	return value == "1" || value == "true"
 }
 
+func mcpToolAllowed(toolName string, authInfo *domain.MCPAuthInfo) (domain.MCPScope, bool, bool) {
+	scope, ok := mcpToolScopes[toolName]
+	if !ok {
+		return "", false, false
+	}
+	if authInfo == nil || !authInfo.HasScope(scope) {
+		return scope, true, false
+	}
+	if toolName == "update_site_style" && authInfo.Permission != consts.UserKBPermissionFullControl {
+		return scope, true, false
+	}
+	return scope, true, true
+}
+
 func (h *MCPServerHandler) filterTools(ctx context.Context, tools []mcp.Tool) []mcp.Tool {
 	authInfo := domain.GetMCPAuthInfo(ctx)
 	result := make([]mcp.Tool, 0, len(tools))
 	for _, tool := range tools {
-		scope, ok := mcpToolScopes[tool.Name]
-		if !ok {
-			continue
-		}
-		if authInfo.HasScope(scope) {
+		if _, known, allowed := mcpToolAllowed(tool.Name, authInfo); known && allowed {
 			result = append(result, tool)
 		}
 	}
@@ -237,13 +248,13 @@ func (h *MCPServerHandler) toolMiddleware(next server.ToolHandlerFunc) server.To
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		start := time.Now()
 		authInfo := domain.GetMCPAuthInfo(ctx)
-		scope, ok := mcpToolScopes[request.Params.Name]
-		if !ok {
+		scope, known, allowed := mcpToolAllowed(request.Params.Name, authInfo)
+		if !known {
 			result := mcp.NewToolResultError("unknown tool")
 			h.recordToolCall(ctx, request, result, nil, time.Since(start), "error", "unknown tool")
 			return result, nil
 		}
-		if !authInfo.HasScope(scope) {
+		if !allowed {
 			result := mcp.NewToolResultError("permission denied for this tool")
 			h.recordToolCall(ctx, request, result, nil, time.Since(start), "denied", "permission denied")
 			return result, nil
@@ -288,14 +299,15 @@ func (h *MCPServerHandler) recordToolCall(ctx context.Context, request mcp.CallT
 	if session := server.ClientSessionFromContext(ctx); session != nil {
 		call.MCPSessionID = session.SessionID()
 	}
-	if requestJSON, err := json.Marshal(request); err == nil {
-		call.ToolCallReq = domain.MCPJSON(requestJSON)
+	reqJSON, respJSON := sanitizeMCPAuditPayload(request.Params.Name, request, result)
+	if len(reqJSON) > 0 {
+		call.ToolCallReq = domain.MCPJSON(reqJSON)
 	}
-	if resultJSON, err := json.Marshal(result); err == nil {
-		if len(resultJSON) > mcpToolCallResponseLimit {
-			resultJSON = resultJSON[:mcpToolCallResponseLimit]
+	if len(respJSON) > 0 {
+		if len(respJSON) > mcpToolCallResponseLimit {
+			respJSON = respJSON[:mcpToolCallResponseLimit]
 		}
-		call.ToolCallResp = string(resultJSON)
+		call.ToolCallResp = string(respJSON)
 	}
 	if callErr != nil {
 		call.Error = callErr.Error()
@@ -305,6 +317,40 @@ func (h *MCPServerHandler) recordToolCall(ctx context.Context, request mcp.CallT
 	if err := h.mcpRepo.InsertMCPCall(auditCtx, call); err != nil {
 		h.logger.Error("insert MCP call failed", log.String("kb_id", authInfo.KBID), log.String("tool", request.Params.Name), log.Error(err))
 	}
+}
+
+func sanitizeMCPAuditPayload(toolName string, request mcp.CallToolRequest, result *mcp.CallToolResult) ([]byte, []byte) {
+	if toolName != "import_article" {
+		reqJSON, _ := json.Marshal(request)
+		respJSON, _ := json.Marshal(result)
+		return reqJSON, respJSON
+	}
+	reqSummary := map[string]any{
+		"name": toolName,
+		"arguments": map[string]any{
+			"format":     request.GetString("format", "markdown"),
+			"has_url":    strings.TrimSpace(request.GetString("url", "")) != "",
+			"html_bytes": len(request.GetString("html", "")),
+			"redacted":   true,
+		},
+	}
+	respSummary := map[string]any{
+		"redacted": true,
+	}
+	if result != nil {
+		respSummary["isError"] = result.IsError
+		if !result.IsError {
+			var parsed domain.KenFutImportArticleResp
+			if err := json.Unmarshal([]byte(mcpResultText(result)), &parsed); err == nil {
+				respSummary["imported_images"] = parsed.ImportedImages
+				respSummary["failed_images_count"] = len(parsed.FailedImages)
+				respSummary["content_bytes"] = len(parsed.Content)
+			}
+		}
+	}
+	reqJSON, _ := json.Marshal(reqSummary)
+	respJSON, _ := json.Marshal(respSummary)
+	return reqJSON, respJSON
 }
 
 func mcpScopeList(authInfo *domain.MCPAuthInfo) []string {

@@ -2,10 +2,12 @@ package share
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/mark3labs/mcp-go/mcp"
 
+	"github.com/chaitin/panda-wiki/consts"
 	"github.com/chaitin/panda-wiki/domain"
 )
 
@@ -42,7 +44,7 @@ func TestMCPToolScopes(t *testing.T) {
 		"import_article":          domain.MCPScopeWrite,
 		"get_site_style":          domain.MCPScopeRead,
 		"update_site_style":       domain.MCPScopeOps,
-		"list_trash":              domain.MCPScopeRead,
+		"list_trash":              domain.MCPScopeWrite,
 		"restore_from_trash":      domain.MCPScopeWrite,
 	}
 	for tool, expected := range cases {
@@ -59,5 +61,83 @@ func TestMCPResultText(t *testing.T) {
 	}
 	if got := mcpResultText(nil); got != "" {
 		t.Fatalf("nil result text = %q, want empty", got)
+	}
+}
+
+func TestMCPToolAllowedUpdateSiteStyleRequiresFullControl(t *testing.T) {
+	dataOp := &domain.MCPAuthInfo{
+		Permission: consts.UserKBPermissionDataOperate,
+		Scopes:     domain.ScopesForKBPermission(consts.UserKBPermissionDataOperate),
+	}
+	if _, known, allowed := mcpToolAllowed("update_site_style", dataOp); !known || allowed {
+		t.Fatalf("data_operate must not be allowed to call update_site_style (known=%v, allowed=%v)", known, allowed)
+	}
+	if _, known, allowed := mcpToolAllowed("list_trash", dataOp); !known || allowed {
+		t.Fatalf("data_operate without write scope must not access list_trash")
+	}
+
+	fullCtrl := &domain.MCPAuthInfo{
+		Permission: consts.UserKBPermissionFullControl,
+		Scopes:     domain.ScopesForKBPermission(consts.UserKBPermissionFullControl),
+	}
+	if _, known, allowed := mcpToolAllowed("update_site_style", fullCtrl); !known || !allowed {
+		t.Fatalf("full_control must be allowed to call update_site_style")
+	}
+	if _, known, allowed := mcpToolAllowed("list_trash", fullCtrl); !known || !allowed {
+		t.Fatalf("full_control must be allowed to call list_trash")
+	}
+
+	anonRead := &domain.MCPAuthInfo{
+		Scopes: map[domain.MCPScope]bool{domain.MCPScopeRead: true},
+	}
+	if _, known, allowed := mcpToolAllowed("list_trash", anonRead); !known || allowed {
+		t.Fatalf("read-only caller must not be allowed to call list_trash")
+	}
+}
+
+func TestParseMCPCTAsJSON(t *testing.T) {
+	if _, err := parseMCPCTAsJSON("null"); err == nil {
+		t.Fatal("expected null ctas_json to be rejected")
+	}
+	if _, err := parseMCPCTAsJSON(`{"label":"x"}`); err == nil {
+		t.Fatal("expected object ctas_json to be rejected")
+	}
+	empty, err := parseMCPCTAsJSON("[]")
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("expected empty array to succeed, got len=%d err=%v", len(empty), err)
+	}
+	items, err := parseMCPCTAsJSON(`[{"label":"立即试用","url":"https://example.test"}]`)
+	if err != nil || len(items) != 1 || items[0].Label != "立即试用" {
+		t.Fatalf("expected valid array to parse, got %+v err=%v", items, err)
+	}
+}
+
+func TestSanitizeMCPAuditPayloadRedactsImportArticle(t *testing.T) {
+	req := mcp.CallToolRequest{}
+	req.Params.Name = "import_article"
+	req.Params.Arguments = map[string]any{
+		"url":    "https://example.test/private?token=TEST_TOKEN",
+		"html":   "<html><body>secret body</body></html>",
+		"format": "raw_html",
+	}
+	res, err := mcp.NewToolResultJSON(&domain.KenFutImportArticleResp{
+		Title:          "secret title",
+		Content:        "<html><body>secret body</body></html>",
+		ImportedImages: 2,
+		FailedImages:   []string{"https://example.test/img?sig=TEST_TOKEN"},
+	})
+	if err != nil {
+		t.Fatalf("NewToolResultJSON failed: %v", err)
+	}
+
+	reqJSON, respJSON := sanitizeMCPAuditPayload("import_article", req, res)
+	if strings.Contains(string(reqJSON), "TEST_TOKEN") || strings.Contains(string(reqJSON), "secret body") {
+		t.Fatalf("request audit payload leaked sensitive data: %s", string(reqJSON))
+	}
+	if strings.Contains(string(respJSON), "TEST_TOKEN") || strings.Contains(string(respJSON), "secret body") {
+		t.Fatalf("response audit payload leaked sensitive data: %s", string(respJSON))
+	}
+	if !strings.Contains(string(respJSON), `"imported_images":2`) || !strings.Contains(string(respJSON), `"failed_images_count":1`) {
+		t.Fatalf("expected safe counts in response audit summary, got: %s", string(respJSON))
 	}
 }

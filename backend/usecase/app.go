@@ -447,49 +447,55 @@ func (u *AppUsecase) GetLarkBotClient(appID string) (*lark.LarkClient, bool) {
 	return client, ok
 }
 
-// UpdateWebThemeAndStyle 仅更新公开站的非敏感视觉风格字段，保留脚本开关与其他配置不变。
+// UpdateWebThemeAndStyle 仅原子更新公开站的非敏感视觉风格字段，保留脚本开关与其他配置不变。
 func (u *AppUsecase) UpdateWebThemeAndStyle(ctx context.Context, kbID string, req *domain.MCPUpdateSiteStyleReq) (*domain.MCPSiteStyleResp, error) {
 	app, err := u.repo.GetOrCreateAppByKBIDAndType(ctx, kbID, domain.AppTypeWeb)
 	if err != nil {
 		return nil, err
 	}
-	settings := app.Settings
-	style := settings.ThemeAndStyle
+	preview := app.Settings.ThemeAndStyle
+	patch := make(map[string]any)
 	if req.DocWidth != nil {
 		w := strings.TrimSpace(*req.DocWidth)
 		if w != "" && w != "full" && w != "wide" && w != "normal" {
 			return nil, fmt.Errorf("%w: doc_width must be full, wide, or normal", domain.ErrMCPInvalidArgument)
 		}
-		style.DocWidth = w
+		preview.DocWidth = w
+		patch["doc_width"] = w
 	}
 	if req.BlogListStyle != nil {
-		style.BlogListStyle = strings.TrimSpace(*req.BlogListStyle)
+		v := strings.TrimSpace(*req.BlogListStyle)
+		preview.BlogListStyle = v
+		patch["blog_list_style"] = v
 	}
 	if req.BlogDetailStyle != nil {
-		style.BlogDetailStyle = strings.TrimSpace(*req.BlogDetailStyle)
+		v := strings.TrimSpace(*req.BlogDetailStyle)
+		preview.BlogDetailStyle = v
+		patch["blog_detail_style"] = v
 	}
 	if req.DocStyle != nil {
-		style.DocStyle = strings.TrimSpace(*req.DocStyle)
+		v := strings.TrimSpace(*req.DocStyle)
+		preview.DocStyle = v
+		patch["doc_style"] = v
 	}
 	if req.ContentDistinction != nil {
-		style.ContentDistinction = strings.TrimSpace(*req.ContentDistinction)
+		v := strings.TrimSpace(*req.ContentDistinction)
+		preview.ContentDistinction = v
+		patch["content_distinction"] = v
 	}
-	if err := style.Validate(); err != nil {
+	if err := preview.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %v", domain.ErrMCPInvalidArgument, err)
 	}
-	settings.ThemeAndStyle = style
-	if err := u.repo.UpdateApp(ctx, app.ID, kbID, &domain.UpdateAppReq{
-		KbID:     kbID,
-		Settings: &settings,
-	}); err != nil {
+	updated, err := u.repo.PatchThemeAndStyle(ctx, app.ID, kbID, patch)
+	if err != nil {
 		return nil, err
 	}
 	return &domain.MCPSiteStyleResp{
-		DocWidth:           style.DocWidth,
-		BlogListStyle:      style.BlogListStyle,
-		BlogDetailStyle:    style.BlogDetailStyle,
-		DocStyle:           style.DocStyle,
-		ContentDistinction: style.ContentDistinction,
+		DocWidth:           updated.DocWidth,
+		BlogListStyle:      updated.BlogListStyle,
+		BlogDetailStyle:    updated.BlogDetailStyle,
+		DocStyle:           updated.DocStyle,
+		ContentDistinction: updated.ContentDistinction,
 	}, nil
 }
 

@@ -119,25 +119,13 @@ func (u *MCPUsecase) UpdateContentMetadata(ctx context.Context, kbID string, req
 		return nil, errors.New("content metadata repository is not configured")
 	}
 	return runMCPIdempotent(ctx, u.mcpRepo, kbID, "update_content_metadata", req.IdempotencyKey, func() (*domain.KenFutContentMetadata, error) {
-		node, err := u.nodeRepo.GetNodeByID(ctx, req.NodeID)
-		if err != nil {
-			return nil, err
-		}
-		if node.KBID != kbID {
-			return nil, gorm.ErrRecordNotFound
-		}
-		existing, err := u.kenfutContentRepo.GetDraft(ctx, kbID, req.NodeID)
-		if err != nil {
-			return nil, err
-		}
-		merged := ApplyContentMetadataPatch(*existing, req)
-		if err := NormalizeKenFutContentMetadata(&merged); err != nil {
-			return nil, fmt.Errorf("%w: %v", domain.ErrMCPInvalidArgument, err)
-		}
-		if err := u.kenfutContentRepo.SaveDraft(ctx, kbID, merged, authInfo.UserID); err != nil {
-			return nil, err
-		}
-		return &merged, nil
+		return u.kenfutContentRepo.PatchDraft(ctx, kbID, req.NodeID, authInfo.UserID, func(base domain.KenFutContentMetadata) (domain.KenFutContentMetadata, error) {
+			merged := ApplyContentMetadataPatch(base, req)
+			if err := NormalizeKenFutContentMetadata(&merged); err != nil {
+				return domain.KenFutContentMetadata{}, fmt.Errorf("%w: %v", domain.ErrMCPInvalidArgument, err)
+			}
+			return merged, nil
+		})
 	})
 }
 
@@ -281,14 +269,11 @@ func (u *MCPUsecase) RestoreFromTrash(ctx context.Context, kbID string, req *dom
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("%w: node_ids is required", domain.ErrMCPInvalidArgument)
 	}
-	if err := u.nodeUsecase.NodeAction(ctx, &domain.NodeActionReq{
-		KBID:   kbID,
-		IDs:    ids,
-		Action: "restore",
-	}); err != nil {
+	restoredIDs, err := u.nodeUsecase.RestoreDrafts(ctx, kbID, ids)
+	if err != nil {
 		return nil, err
 	}
 	return map[string]any{
-		"restored_ids": ids,
+		"restored_ids": restoredIDs,
 	}, nil
 }

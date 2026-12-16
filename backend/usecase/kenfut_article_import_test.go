@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/chaitin/panda-wiki/domain"
 )
 
 func TestProcessExternalArticleHTMLWeChatCleanupAndRehost(t *testing.T) {
@@ -196,5 +198,18 @@ func TestProcessExternalArticleRawHTMLFragmentStyleAndSrcset(t *testing.T) {
 	if !strings.Contains(resp.Content, `/static-file/kb-frag/hero-2x.webp 2x`) ||
 		!strings.Contains(resp.Content, `/static-file/kb-frag/hero-1x.png 1x, /static-file/kb-frag/hero-2x.png 2x`) {
 		t.Fatalf("expected srcset entries localized with descriptors, got: %s", resp.Content)
+	}
+}
+
+func TestImportExternalArticleInlineHTMLSizeLimit(t *testing.T) {
+	u := &FileUsecase{}
+	oversized := strings.Repeat("a", maxArticleHTMLSize+1)
+	_, err := u.ImportExternalArticle(context.Background(), domain.KenFutImportArticleReq{
+		KBID:   "kb-limit",
+		HTML:   oversized,
+		Format: "raw_html",
+	})
+	if err == nil || !strings.Contains(err.Error(), "exceeds limit") {
+		t.Fatalf("expected inline HTML size limit error, got: %v", err)
 	}
 }

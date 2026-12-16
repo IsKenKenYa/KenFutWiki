@@ -50,16 +50,55 @@ func (r *KenFutContentRepository) GetDraft(ctx context.Context, kbID, nodeID str
 	return &draft.Metadata, nil
 }
 
+// GetReleaseMetadata 读取指定发布快照的内容元数据；无快照元数据时返回默认结构。
+func (r *KenFutContentRepository) GetReleaseMetadata(ctx context.Context, kbID, nodeReleaseID, nodeID string) (*domain.KenFutContentMetadata, error) {
+	rel := domain.KenFutContentRelease{}
+	err := r.db.WithContext(ctx).Where("kb_id = ? AND node_release_id = ?", kbID, nodeReleaseID).First(&rel).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		m := domain.DefaultKenFutContentMetadata(nodeID)
+		return &m, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &rel.Metadata, nil
+}
+
 func (r *KenFutContentRepository) SaveDraft(ctx context.Context, kbID string, m domain.KenFutContentMetadata, userID string) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	_, err := r.PatchDraft(ctx, kbID, m.NodeID, userID, func(_ domain.KenFutContentMetadata) (domain.KenFutContentMetadata, error) {
+		return m, nil
+	})
+	return err
+}
+
+// PatchDraft 在知识库行锁保护的同一事务内读取、合并、校验并保存草稿元数据，避免并发局部更新互相覆盖。
+func (r *KenFutContentRepository) PatchDraft(
+	ctx context.Context,
+	kbID, nodeID, userID string,
+	mergeFn func(base domain.KenFutContentMetadata) (domain.KenFutContentMetadata, error),
+) (*domain.KenFutContentMetadata, error) {
+	var saved domain.KenFutContentMetadata
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var kb domain.KnowledgeBase
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", kbID).First(&kb).Error; err != nil {
 			return err
 		}
 		var node domain.Node
-		if err := tx.Where("kb_id = ? AND id = ? AND type = ?", kbID, m.NodeID, domain.NodeTypeDocument).First(&node).Error; err != nil {
+		if err := tx.Where("kb_id = ? AND id = ? AND type = ?", kbID, nodeID, domain.NodeTypeDocument).First(&node).Error; err != nil {
 			return err
 		}
+		base := domain.DefaultKenFutContentMetadata(nodeID)
+		existing := domain.KenFutContentDraft{}
+		if err := tx.Where("kb_id = ? AND node_id = ?", kbID, nodeID).First(&existing).Error; err == nil {
+			base = existing.Metadata
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		m, err := mergeFn(base)
+		if err != nil {
+			return err
+		}
+		m.NodeID = nodeID
 		if err := validateKenFutProductCTAs(tx, kbID, &m); err != nil {
 			return err
 		}
@@ -86,8 +125,16 @@ func (r *KenFutContentRepository) SaveDraft(ctx context.Context, kbID string, m 
 		if node.Status == domain.NodeStatusPublished {
 			changes["status"] = domain.NodeStatusDraft
 		}
-		return tx.Model(&node).Updates(changes).Error
+		if err := tx.Model(&node).Updates(changes).Error; err != nil {
+			return err
+		}
+		saved = m
+		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &saved, nil
 }
 
 type KenFutAdminContentRow struct {

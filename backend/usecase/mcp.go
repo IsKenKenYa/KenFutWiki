@@ -231,10 +231,12 @@ func (u *MCPUsecase) GetDoc(ctx context.Context, kbID string, req *domain.MCPGet
 			detail.Content = converted
 			detail.ContentType = domain.ContentTypeMD
 		}
-		if u.kenfutContentRepo != nil {
-			if meta, err := u.kenfutContentRepo.GetDraft(ctx, kbID, node.ID); err == nil && meta != nil {
-				detail.Metadata = meta
+		if u.kenfutContentRepo != nil && node.Type == domain.NodeTypeDocument {
+			meta, err := u.kenfutContentRepo.GetDraft(ctx, kbID, node.ID)
+			if err != nil {
+				return nil, err
 			}
+			detail.Metadata = meta
 		}
 		return detail, nil
 	case "published":
@@ -278,10 +280,12 @@ func (u *MCPUsecase) GetDoc(ctx context.Context, kbID string, req *domain.MCPGet
 			detail.Content = converted
 			detail.ContentType = domain.ContentTypeMD
 		}
-		if u.kenfutContentRepo != nil {
-			if meta, err := u.kenfutContentRepo.GetDraft(ctx, kbID, release.NodeID); err == nil && meta != nil {
-				detail.Metadata = meta
+		if u.kenfutContentRepo != nil && release.Type == domain.NodeTypeDocument {
+			meta, err := u.kenfutContentRepo.GetReleaseMetadata(ctx, kbID, release.ID, release.NodeID)
+			if err != nil {
+				return nil, err
 			}
+			detail.Metadata = meta
 		}
 		return detail, nil
 	default:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -60,7 +61,6 @@ func (h *MCPServerHandler) registerContentOpsTools(s *server.MCPServer) {
 		mcp.WithString("emoji", mcp.Description("Optional emoji")),
 		mcp.WithNumber("position", mcp.Description("Optional position")),
 		mcp.WithString("idempotency_key", mcp.Description("Optional idempotency key")),
-		mcp.WithIdempotentHintAnnotation(true),
 	), h.createFolder)
 
 	s.AddTool(newTool("import_article",
@@ -68,6 +68,7 @@ func (h *MCPServerHandler) registerContentOpsTools(s *server.MCPServer) {
 		mcp.WithString("url", mcp.Description("External article URL (provide url or html)")),
 		mcp.WithString("html", mcp.Description("Raw HTML content (provide url or html)")),
 		mcp.WithString("format", mcp.Description("markdown (default), html, or raw_html")),
+		mcp.WithOpenWorldHintAnnotation(true),
 	), h.importArticle)
 
 	s.AddTool(newTool("get_site_style",
@@ -179,9 +180,9 @@ func (h *MCPServerHandler) updateContentMetadata(ctx context.Context, request mc
 	if ctasJSON, err := optionalString(request, "ctas_json"); err != nil {
 		return mcpToolError(err)
 	} else if ctasJSON != nil {
-		var parsed []domain.KenFutCTA
-		if err := json.Unmarshal([]byte(*ctasJSON), &parsed); err != nil {
-			return mcpToolError(fmt.Errorf("%w: ctas_json must be a valid JSON array", domain.ErrMCPInvalidArgument))
+		parsed, err := parseMCPCTAsJSON(*ctasJSON)
+		if err != nil {
+			return mcpToolError(err)
 		}
 		ctas = &parsed
 	}
@@ -387,4 +388,16 @@ func optionalStringSlice(request mcp.CallToolRequest, key string) (*[]string, er
 		result = append(result, str)
 	}
 	return &result, nil
+}
+
+func parseMCPCTAsJSON(raw string) ([]domain.KenFutCTA, error) {
+	trimmed := strings.TrimSpace(raw)
+	if !strings.HasPrefix(trimmed, "[") {
+		return nil, fmt.Errorf("%w: ctas_json must be a JSON array", domain.ErrMCPInvalidArgument)
+	}
+	var parsed []domain.KenFutCTA
+	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil || parsed == nil {
+		return nil, fmt.Errorf("%w: ctas_json must be a valid JSON array", domain.ErrMCPInvalidArgument)
+	}
+	return parsed, nil
 }

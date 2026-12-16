@@ -58,6 +58,8 @@ func (u *FileUsecase) ImportExternalArticle(ctx context.Context, req domain.KenF
 			return nil, err
 		}
 		rawHTML = fetched
+	} else if len(rawHTML) > maxArticleHTMLSize {
+		return nil, fmt.Errorf("article body exceeds limit of %d bytes", maxArticleHTMLSize)
 	}
 
 	return processExternalArticleHTML(ctx, kbID, rawURL, rawHTML, format, u.UploadFileByUrlWithReferer)

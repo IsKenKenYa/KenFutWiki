@@ -454,6 +454,41 @@ func (r *NodeRepository) Restore(ctx context.Context, kbID string, ids []string)
 	})
 }
 
+// RestoreDrafts 仅将回收站中真实处于已删除状态的节点及其已删除子树恢复为草稿，不自动重新发布或重建公开检索索引。
+func (r *NodeRepository) RestoreDrafts(ctx context.Context, kbID string, ids []string) ([]string, error) {
+	var restoredIDs []string
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var seedIDs []string
+		if err := tx.Unscoped().Model(&domain.Node{}).
+			Where("kb_id = ? AND id IN ? AND deleted_at IS NOT NULL", kbID, ids).
+			Pluck("id", &seedIDs).Error; err != nil {
+			return err
+		}
+		if len(seedIDs) == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		allIDs := r.collectAllChildNodeIDsUnscoped(tx, kbID, seedIDs)
+		if err := tx.Unscoped().Model(&domain.Node{}).
+			Where("kb_id = ? AND id IN ? AND deleted_at IS NOT NULL", kbID, allIDs).
+			Pluck("id", &restoredIDs).Error; err != nil {
+			return err
+		}
+		if len(restoredIDs) == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.Unscoped().Model(&domain.Node{}).
+			Where("kb_id = ? AND id IN ? AND deleted_at IS NOT NULL", kbID, restoredIDs).
+			Updates(map[string]any{
+				"deleted_at": nil,
+				"status":     domain.NodeStatusDraft,
+			}).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return restoredIDs, nil
+}
+
 // Purge 将回收站中的文档连同其全部发布快照、清单关联一并彻底清除，
 // 返回仍需从检索库移除的 docID。
 func (r *NodeRepository) Purge(ctx context.Context, kbID string, ids []string) ([]string, error) {

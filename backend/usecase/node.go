@@ -245,6 +245,11 @@ func (u *NodeUsecase) RecycleBinList(ctx context.Context, kbID string) ([]domain
 	return u.nodeRepo.RecycleBinList(ctx, kbID)
 }
 
+// RestoreDrafts 将回收站中实际已删除的节点恢复为草稿，不触发公开站重新发布。
+func (u *NodeUsecase) RestoreDrafts(ctx context.Context, kbID string, ids []string) ([]string, error) {
+	return u.nodeRepo.RestoreDrafts(ctx, kbID, ids)
+}
+
 func (u *NodeUsecase) Update(ctx context.Context, req *domain.UpdateNodeReq, userId string) error {
 	if req.NavId != nil {
 		_, err := u.navRepo.GetById(ctx, *req.NavId)
