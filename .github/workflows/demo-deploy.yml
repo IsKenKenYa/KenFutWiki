@@ -166,7 +166,7 @@ jobs:
           host: ${{ secrets.DEMO_SSH_HOST }}
           username: ${{ secrets.DEMO_SSH_USER }}
           key: ${{ secrets.DEMO_SSH_KEY }}
-          source: "deploy/demo/docker-compose.demo.yml,.github/scripts/upload-static-sigv4.py"
+          source: "deploy/demo/docker-compose.demo.yml,.github/scripts/upload-static-sigv4.sh"
           target: ${{ env.DEPLOY_DIR }}
           strip_components: 2
 
@@ -267,16 +267,14 @@ jobs:
               docker rm kenfutwiki-demo-app >/dev/null
               mkdir -p .asset-sync/static/__probe
               echo ok > .asset-sync/static/__probe/ok.txt
-              # SigV4 直传（curl --aws-sigv4，脚本用 python3 标准库无额外依赖）：
-              # 逐文件 PUT 到桶 _next/static，并匿名 set download 保公开读
+              # SigV4 直传（curl --aws-sigv4）：服务器 python 解析雨云域名
+              # 失败，curl 正常（字体 188 分片实测全成功），故复用同一脚本
               AK=$(grep -E "^S3_ACCESS_KEY=" .env | cut -d= -f2)
               SK=$(grep -E "^S3_SECRET_KEY=" .env | cut -d= -f2)
               ENDPOINT=$(grep -E "^S3_ENDPOINT=" .env | cut -d= -f2)
               BUCKET=$(grep -E "^S3_BUCKET=" .env | cut -d= -f2)
-              S3_ACCESS_KEY=$AK S3_SECRET_KEY=$SK S3_ENDPOINT=$ENDPOINT S3_BUCKET=$BUCKET \
-                python3 -I upload-static-sigv4.py \
-                /home/kenfutwiki/kenfutwiki/.asset-sync/static \
-                _next/static
+              export S3_ACCESS_KEY=$AK S3_SECRET_KEY=$SK S3_ENDPOINT=$ENDPOINT S3_BUCKET=$BUCKET
+              bash upload-static-sigv4.sh /home/kenfutwiki/kenfutwiki/.asset-sync/static _next/static
               echo "静态资源已同步至桶 $BUCKET/_next/static"
               rm -rf .asset-sync
             fi
@@ -285,12 +283,13 @@ jobs:
             #   桶可公开读（200）→ 指向桶公开域名
             #   桶不可公开读    → 置空，回源站反代路径（避免整站资源 404 白屏）
             PROBE_OK=0
-            if [ -n "${S3_PUBLIC_URL:-}" ]; then
+            PUB_URL=$(grep -E "^S3_PUBLIC_URL=" .env | cut -d= -f2 || true)
+            if [ -n "$PUB_URL" ]; then
               sleep 3
               CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 \
-                "$S3_PUBLIC_URL/_next/static/__probe/ok.txt" || echo 000)
+                "$PUB_URL/_next/static/__probe/ok.txt" || echo 000)
               [ "$CODE" = "200" ] && PROBE_OK=1
-              echo "探测 $S3_PUBLIC_URL/_next/static/__probe/ok.txt -> $CODE"
+              echo "探测 $PUB_URL/_next/static/__probe/ok.txt -> $CODE"
             fi
             if [ "$PROBE_OK" = "1" ]; then
               sed -i "s|^ASSET_PREFIX=.*|ASSET_PREFIX=$AP_VAL|" .env
