@@ -148,27 +148,34 @@ export default function RawHtmlArticleFrame({
 
     const host = document.createElement('div');
     host.setAttribute('aria-hidden', 'true');
+    // all:initial 切断从宿主文档继承的字体/行高，测量根容器只受映射后的作者样式控制
     host.style.cssText =
-      'position:absolute;top:0;left:0;width:100%;visibility:hidden;pointer-events:none;z-index:-1;overflow:hidden;height:0;';
+      'all:initial;position:absolute;top:0;left:0;width:100%;visibility:hidden;pointer-events:none;z-index:-1;overflow:hidden;height:0;';
     container.appendChild(host);
 
     const shadow = host.attachShadow({ mode: 'closed' });
     const parsed = parseUserHtml(html || '');
     stripUntrustedScripting(parsed, true);
+    // 与 buildSandboxedSrcDoc 一致地在 head 末尾补宿主基础重置样式，
+    // 保证 html/body 层叠结果与 iframe 内真实渲染完全相同
+    const hostStyle = document.createElement('style');
+    hostStyle.setAttribute('data-kfw-host', '1');
+    hostStyle.textContent = 'html,body{margin:0;padding:0;overflow-x:hidden;}';
+    parsed.head.appendChild(hostStyle);
 
+    // wrapper 不写内联样式：html/body/:root 规则会映射到 :host > div，
+    // 内联样式（含 all:initial）会覆盖作者声明的行高、字体与内边距，导致测高偏小
     const wrapper = document.createElement('div');
-    // 使用 all: initial 隔绝宿主 MUI/Next 字体与行高继承，保证测量结果与 iframe 内默认渲染一致
-    wrapper.style.cssText =
-      'all:initial;display:flow-root;width:100%;margin:0;padding:0;font-size:16px;line-height:normal;box-sizing:border-box;';
 
     parsed.head.querySelectorAll('link[rel="stylesheet"]').forEach(linkNode => {
       shadow.appendChild(document.importNode(linkNode, true));
     });
     parsed.head.querySelectorAll('style').forEach(styleNode => {
       const cloned = document.createElement('style');
-      // 将 html/body 选择器映射到测量根容器，保持与 iframe 内一致的盒模型与边距
+      // 将 html/body/:root 选择器映射到测量根容器，保持与 iframe 内一致的计算样式、
+      // 盒模型与自定义属性
       cloned.textContent = (styleNode.textContent || '').replace(
-        /(^|[,}\s])(html|body)(?=[\s,{.:#[])/gi,
+        /(^|[,}\s])(html|body|:root)(?=[\s,{.:#[])/gi,
         '$1:host > div',
       );
       shadow.appendChild(cloned);
