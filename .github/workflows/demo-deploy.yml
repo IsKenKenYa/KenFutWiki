@@ -201,7 +201,8 @@ jobs:
             for img in "${images[@]}"; do
               case "$img" in
                 chaitin-registry*)
-                  # 华为云国内 registry 直连，偶发网络抖动挂起：3 次重试
+                  # 华为云国内 registry 直连，偶发网络抖动挂起：3 次重试；
+                  # 仍失败但本地已有该镜像时降级继续（compose up 不再拉取）
                   ok=0
                   for attempt in 1 2 3; do
                     if timeout 120 docker pull "$img" >/dev/null 2>&1; then
@@ -211,8 +212,15 @@ jobs:
                     echo "  chaitin 拉取失败（第 $attempt 次），30 秒后重试…"
                     sleep 30
                   done
-                  [ "$ok" = "1" ] || { echo "chaitin 镜像 $img 拉取失败"; exit 1; }
-                  continue ;;
+                  if [ "$ok" = "1" ]; then
+                    continue
+                  fi
+                  if docker image inspect "$img" >/dev/null 2>&1; then
+                    echo "  chaitin 拉取仍失败，本地已有镜像缓存，继续部署"
+                    continue
+                  fi
+                  echo "chaitin 镜像 $img 拉取失败且本地无缓存"
+                  exit 1 ;;
               esac
               base="${img#dockerproxy.net/}"
               pulled=0
