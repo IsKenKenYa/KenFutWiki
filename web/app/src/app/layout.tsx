@@ -17,19 +17,23 @@ import { getLocale, getMessages } from 'next-intl/server';
 import { localeHtmlLang } from '@/i18n/routing';
 import './globals.css';
 
-const gilory = localFont({
-  variable: '--font-gilory',
+const harmonySans = localFont({
+  variable: '--font-harmony',
   src: [
     {
-      path: '../assets/fonts/gilroy-bold-700.otf',
+      path: '../assets/fonts/harmonyos-sans-sc-bold.ttf',
       weight: '700',
     },
     {
-      path: '../assets/fonts/gilroy-medium-500.otf',
+      path: '../assets/fonts/harmonyos-sans-sc-medium.ttf',
+      weight: '500',
+    },
+    {
+      path: '../assets/fonts/harmonyos-sans-sc-regular.ttf',
       weight: '400',
     },
     {
-      path: '../assets/fonts/gilroy-regular-400.otf',
+      path: '../assets/fonts/harmonyos-sans-sc-light.ttf',
       weight: '300',
     },
   ],
@@ -117,7 +121,7 @@ const Layout = async ({
         }}
       />
       <body
-        className={`${gilory.variable} ${themeMode === 'dark' ? 'dark' : 'light'}`}
+        className={`${harmonySans.variable} ${themeMode === 'dark' ? 'dark' : 'light'}`}
       >
         <AppRouterCacheProvider>
           <NextIntlClientProvider messages={messages}>

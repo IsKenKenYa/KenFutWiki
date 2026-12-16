@@ -180,8 +180,18 @@ jobs:
             set -euo pipefail
             cd ${{ env.DEPLOY_DIR }}
             # compose 内镜像引用经国内加速前缀（REGISTRY_PREFIX 在服务器 .env 配置，
-            # 服务器直连 Docker Hub 超时）；公开镜像匿名可拉
-            docker compose -f ${{ env.COMPOSE_FILE }} pull
+            # 服务器直连 Docker Hub 超时）；公开镜像匿名可拉。
+            # 加速站偶发限流（toomanyrequests）：pull 失败则等待重试，最多 4 轮。
+            pull_ok=0
+            for attempt in 1 2 3 4; do
+              if docker compose -f ${{ env.COMPOSE_FILE }} pull; then
+                pull_ok=1
+                break
+              fi
+              echo "pull 失败（第 $attempt 次），等待 45 秒后重试…"
+              sleep 45
+            done
+            [ "$pull_ok" = "1" ] || { echo "多次重试后 pull 仍失败"; exit 1; }
             docker compose -f ${{ env.COMPOSE_FILE }} up -d --remove-orphans
             # 清理悬空镜像与旧构建缓存，防止磁盘被无用镜像占满
             docker image prune -f
