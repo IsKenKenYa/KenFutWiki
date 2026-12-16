@@ -166,7 +166,7 @@ jobs:
           host: ${{ secrets.DEMO_SSH_HOST }}
           username: ${{ secrets.DEMO_SSH_USER }}
           key: ${{ secrets.DEMO_SSH_KEY }}
-          source: "deploy/demo/docker-compose.demo.yml"
+          source: "deploy/demo/docker-compose.demo.yml,.github/scripts/upload-static-sigv4.py"
           target: ${{ env.DEPLOY_DIR }}
           strip_components: 2
 
@@ -267,27 +267,16 @@ jobs:
               docker rm kenfutwiki-demo-app >/dev/null
               mkdir -p .asset-sync/static/__probe
               echo ok > .asset-sync/static/__probe/ok.txt
-              mc_pull() {
-                for p in dockerproxy.net docker.1ms.run hub.rat.dev; do
-                  docker pull "$p/minio/mc" >/dev/null 2>&1 && { MC_IMAGE="$p/minio/mc"; return 0; }
-                  sleep 10
-                done
-                return 1
-              }
-              mc_pull
+              # SigV4 直传（curl --aws-sigv4，脚本用 python3 标准库无额外依赖）：
+              # 逐文件 PUT 到桶 _next/static，并匿名 set download 保公开读
               AK=$(grep -E "^S3_ACCESS_KEY=" .env | cut -d= -f2)
               SK=$(grep -E "^S3_SECRET_KEY=" .env | cut -d= -f2)
               ENDPOINT=$(grep -E "^S3_ENDPOINT=" .env | cut -d= -f2)
               BUCKET=$(grep -E "^S3_BUCKET=" .env | cut -d= -f2)
-              docker run --rm \
-                -v /home/kenfutwiki/.scratch/mc-data:/root/.mc \
-                -v /home/kenfutwiki/kenfutwiki/.asset-sync/static:/asset:ro \
-                -e MC_HOST_demo="https://$AK:$SK@$ENDPOINT" \
-                "$MC_IMAGE" mirror --overwrite --remove /asset "demo/$BUCKET/_next/static"
-              docker run --rm \
-                -v /home/kenfutwiki/.scratch/mc-data:/root/.mc \
-                -e MC_HOST_demo="https://$AK:$SK@$ENDPOINT" \
-                "$MC_IMAGE" anonymous set download "demo/$BUCKET/_next/static"
+              S3_ACCESS_KEY=$AK S3_SECRET_KEY=$SK S3_ENDPOINT=$ENDPOINT S3_BUCKET=$BUCKET \
+                python3 -I upload-static-sigv4.py \
+                /home/kenfutwiki/kenfutwiki/.asset-sync/static \
+                _next/static
               echo "静态资源已同步至桶 $BUCKET/_next/static"
               rm -rf .asset-sync
             fi
