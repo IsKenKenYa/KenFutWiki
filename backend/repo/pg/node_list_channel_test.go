@@ -44,6 +44,7 @@ func TestNodeListCarriesChannel(t *testing.T) {
 	}
 	if found == nil {
 		t.Fatal("channel node missing from list")
+		return
 	}
 	if found.Channel != "article" {
 		t.Fatalf("channel must come from draft metadata: %q", found.Channel)

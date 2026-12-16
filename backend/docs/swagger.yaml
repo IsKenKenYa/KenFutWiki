@@ -2127,6 +2127,12 @@ definitions:
         type: string
       node_id:
         type: string
+      raw_html_full_width:
+        type: boolean
+      raw_html_hide_header:
+        type: boolean
+      raw_html_padding:
+        type: string
       related_node_ids:
         items:
           type: string
@@ -2223,6 +2229,12 @@ definitions:
         type: string
       pv:
         type: integer
+      raw_html_full_width:
+        type: boolean
+      raw_html_hide_header:
+        type: boolean
+      raw_html_padding:
+        type: string
       related:
         items:
           $ref: '#/definitions/domain.KenFutContentItem'
@@ -2290,6 +2302,12 @@ definitions:
       featured_order:
         type: integer
       node_id:
+        type: string
+      raw_html_full_width:
+        type: boolean
+      raw_html_hide_header:
+        type: boolean
+      raw_html_padding:
         type: string
       related_node_ids:
         items:
@@ -3448,6 +3466,8 @@ definitions:
     type: object
   domain.ThemeAndStyle:
     properties:
+      allow_raw_html_scripts:
+        type: boolean
       bg_image:
         type: string
       blog_detail_style:

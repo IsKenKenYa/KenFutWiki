@@ -11107,6 +11107,15 @@ const docTemplate = `{
                 "node_id": {
                     "type": "string"
                 },
+                "raw_html_full_width": {
+                    "type": "boolean"
+                },
+                "raw_html_hide_header": {
+                    "type": "boolean"
+                },
+                "raw_html_padding": {
+                    "type": "string"
+                },
                 "related_node_ids": {
                     "type": "array",
                     "items": {
@@ -11249,6 +11258,15 @@ const docTemplate = `{
                 "pv": {
                     "type": "integer"
                 },
+                "raw_html_full_width": {
+                    "type": "boolean"
+                },
+                "raw_html_hide_header": {
+                    "type": "boolean"
+                },
+                "raw_html_padding": {
+                    "type": "string"
+                },
                 "related": {
                     "type": "array",
                     "items": {
@@ -11350,6 +11368,15 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "node_id": {
+                    "type": "string"
+                },
+                "raw_html_full_width": {
+                    "type": "boolean"
+                },
+                "raw_html_hide_header": {
+                    "type": "boolean"
+                },
+                "raw_html_padding": {
                     "type": "string"
                 },
                 "related_node_ids": {
@@ -13109,6 +13136,9 @@ const docTemplate = `{
         "domain.ThemeAndStyle": {
             "type": "object",
             "properties": {
+                "allow_raw_html_scripts": {
+                    "type": "boolean"
+                },
                 "bg_image": {
                     "type": "string"
                 },
