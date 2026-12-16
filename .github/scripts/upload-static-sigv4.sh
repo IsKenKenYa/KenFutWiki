@@ -19,6 +19,8 @@ while IFS= read -r f; do
   rel="${f#$SRC_DIR/}"
   case "$rel" in
     *.woff2) ct="font/woff2" ;;
+    *.ttf)   ct="font/ttf" ;;
+    *.txt)   ct="text/plain; charset=utf-8" ;;
     *.css)   ct="text/css" ;;
     *.js)    ct="application/javascript" ;;
     *.json)  ct="application/json" ;;

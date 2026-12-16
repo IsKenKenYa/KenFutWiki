@@ -16,8 +16,8 @@ import { getLocale, getMessages } from 'next-intl/server';
 import { localeHtmlLang } from '@/i18n/routing';
 import './globals.css';
 
-// 字体走对象存储分片（unicode-range 按需加载），中文全量覆盖且源站零字体流量；
-// 分片生成见 .scratch/harmonyos/build-font-split.py，桶上路径 fonts/harmonyos-sc/
+// 字体走对象存储：官方未修改的 HarmonyOS Sans SC 源文件（TTF），
+// all.css 的 @font-face 指向桶上同目录源文件，源站零字体流量
 const FONT_CSS_URL =
   process.env.FONT_CSS_URL ||
   'https://kenfutwiki-demo.cn-nb2.rains3.com/fonts/harmonyos-sc/all.css';
@@ -97,8 +97,7 @@ const Layout = async ({
       lang={localeHtmlLang[locale as keyof typeof localeHtmlLang] ?? 'zh-CN'}
     >
       <head>
-        {/* 字体分片按需加载：unicode-range 声明使浏览器只下载页面实际
-            用到的 CJK 分片，全部来自对象存储，源站零字体流量 */}
+        {/* 字体样式表来自对象存储（未修改的官方 HarmonyOS Sans SC 源文件） */}
         <link rel='stylesheet' href={FONT_CSS_URL} />
       </head>
       <Script
