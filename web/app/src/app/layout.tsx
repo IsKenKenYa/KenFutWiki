@@ -7,7 +7,6 @@ import Script from 'next/script';
 import { Box } from '@mui/material';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
 import type { Metadata, Viewport } from 'next';
-import localFont from 'next/font/local';
 import { headers, cookies } from 'next/headers';
 import { getSelectorsByUserAgent } from 'react-device-detect';
 import { getBasePath, getImagePath } from '@/utils';
@@ -17,27 +16,11 @@ import { getLocale, getMessages } from 'next-intl/server';
 import { localeHtmlLang } from '@/i18n/routing';
 import './globals.css';
 
-const harmonySans = localFont({
-  variable: '--font-harmony',
-  src: [
-    {
-      path: '../assets/fonts/harmonyos-sans-sc-bold-subset.woff2',
-      weight: '700',
-    },
-    {
-      path: '../assets/fonts/harmonyos-sans-sc-medium-subset.woff2',
-      weight: '500',
-    },
-    {
-      path: '../assets/fonts/harmonyos-sans-sc-regular-subset.woff2',
-      weight: '400',
-    },
-    {
-      path: '../assets/fonts/harmonyos-sans-sc-light-subset.woff2',
-      weight: '300',
-    },
-  ],
-});
+// 字体走对象存储分片（unicode-range 按需加载），中文全量覆盖且源站零字体流量；
+// 分片生成见 .scratch/harmonyos/build-font-split.py，桶上路径 fonts/harmonyos-sc/
+const FONT_CSS_URL =
+  process.env.FONT_CSS_URL ||
+  'https://kenfutwiki-demo.cn-nb2.rains3.com/fonts/harmonyos-sc/all.css';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -113,6 +96,11 @@ const Layout = async ({
     <html
       lang={localeHtmlLang[locale as keyof typeof localeHtmlLang] ?? 'zh-CN'}
     >
+      <head>
+        {/* 字体分片按需加载：unicode-range 声明使浏览器只下载页面实际
+            用到的 CJK 分片，全部来自对象存储，源站零字体流量 */}
+        <link rel='stylesheet' href={FONT_CSS_URL} />
+      </head>
       <Script
         id='base-path'
         strategy='beforeInteractive'
@@ -120,9 +108,7 @@ const Layout = async ({
           __html: `window._BASE_PATH_ = ${JSON.stringify(basePath).replace(/</g, '\\u003c')};`,
         }}
       />
-      <body
-        className={`${harmonySans.variable} ${themeMode === 'dark' ? 'dark' : 'light'}`}
-      >
+      <body className={themeMode === 'dark' ? 'dark' : 'light'}>
         <AppRouterCacheProvider>
           <NextIntlClientProvider messages={messages}>
             <ThemeStoreProvider themeMode={themeMode}>

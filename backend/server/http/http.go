@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/getsentry/sentry-go"
@@ -123,6 +124,16 @@ func NewEcho(
 
 	e.Use(pwMiddleware.ReadOnly)
 	e.Use(sessionMiddleware.Session())
+	// API 响应 gzip 压缩：知识库文档正文与列表体积可观，低上行带宽
+	// 源站（5Mbps）场景下显著降低 TTFB 与传输耗时
+	e.Use(middleware.GzipWithConfig(middleware.GzipConfig{
+		Level: 5,
+		Skipper: func(c echo.Context) bool {
+			// SSE 流式回答不做缓冲压缩，保证逐字推送
+			return strings.HasPrefix(c.Request().URL.Path, "/share/v1/chat/message") ||
+				strings.HasPrefix(c.Request().URL.Path, "/mcp")
+		},
+	}))
 
 	return e
 }

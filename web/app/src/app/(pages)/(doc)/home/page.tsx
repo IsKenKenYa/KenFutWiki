@@ -59,7 +59,7 @@ const HomePage = () => {
         THEME_TO_PALETTE[themeMode]?.palette ||
         THEME_TO_PALETTE['blue'].palette,
       typography: {
-        fontFamily: 'var(--font-harmony), PingFang SC, sans-serif',
+        fontFamily: "'HarmonyOS Sans SC', 'PingFang SC', sans-serif",
       },
       components: createComponentStyleOverrides(true),
     });

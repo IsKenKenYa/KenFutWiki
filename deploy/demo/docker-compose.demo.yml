@@ -92,6 +92,8 @@ services:
     environment:
       # 服务端渲染/代理的 API 目标（httpClient baseUrl 与 proxy 转发都用 TARGET）
       - TARGET=http://panda-wiki-api:8000
+      # 字体分片样式表（unicode-range 按需加载，桶上 fonts/harmonyos-sc/）
+      - FONT_CSS_URL=${FONT_CSS_URL}
       # 静态资源（JS/CSS/字体）前缀：指向对象存储公开域名后资源整体走 OSS，
       # 部署脚本自动把镜像内 dist/static 同步到桶 _next/static 路径。
       # 不配置则回落默认反代路径 /panda-wiki-app-assets（源站直出）。

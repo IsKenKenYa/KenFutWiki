@@ -114,7 +114,7 @@ const lightThemeOptions = [
   {
     cssVariables: true,
     typography: {
-      fontFamily: 'var(--font-harmony), PingFang SC, sans-serif',
+      fontFamily: "'HarmonyOS Sans SC', 'PingFang SC', sans-serif",
     },
     palette: lightPalette,
     components: createComponentStyleOverrides(false),
@@ -127,7 +127,7 @@ const darkThemeOptions = [
   {
     cssVariables: true,
     typography: {
-      fontFamily: 'var(--font-harmony), PingFang SC, sans-serif',
+      fontFamily: "'HarmonyOS Sans SC', 'PingFang SC', sans-serif",
     },
     palette: darkPalette,
     components: createComponentStyleOverrides(true),
