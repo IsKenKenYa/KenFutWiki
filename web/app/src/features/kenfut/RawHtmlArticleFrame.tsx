@@ -12,19 +12,8 @@ interface RawHtmlArticleFrameProps {
 }
 
 const MIN_FRAME_HEIGHT = 240;
+const FALLBACK_FRAME_HEIGHT = 720;
 const MAX_FRAME_HEIGHT = 50000;
-
-function generateNonce(): string {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i += 1) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
-  }
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-}
 
 function isDangerousScheme(raw: string): boolean {
   const normalized = raw.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
@@ -35,10 +24,14 @@ function isDangerousScheme(raw: string): boolean {
   );
 }
 
-function stripUntrustedScripting(root: Document | Element) {
-  root
-    .querySelectorAll('script, object, embed, applet')
-    .forEach(node => node.remove());
+function stripUntrustedScripting(
+  root: Document | Element,
+  stripIframes = false,
+) {
+  const blocked = stripIframes
+    ? 'script, object, embed, applet, iframe'
+    : 'script, object, embed, applet';
+  root.querySelectorAll(blocked).forEach(node => node.remove());
   root
     .querySelectorAll(
       'meta[http-equiv="refresh" i], meta[http-equiv="content-security-policy" i]',
@@ -53,7 +46,6 @@ function stripUntrustedScripting(root: Document | Element) {
         continue;
       }
       if (el.tagName.toLowerCase() === 'iframe' && name === 'srcdoc') {
-        // 无脚本模式下移除嵌套 srcdoc，防止嵌套文档绕过限制
         el.removeAttribute(attr.name);
         continue;
       }
@@ -73,29 +65,31 @@ function stripUntrustedScripting(root: Document | Element) {
   });
 }
 
-// 使用浏览器原生 DOMParser 组装沙箱文档：
-// 1. 默认无脚本模式下剥离全部用户脚本/事件，并在 <head> 首位注入 CSP script-src 'nonce-...'，
-//    仅放行系统自带的极简高度测量脚本，兼顾零用户脚本执行与无缝延长无二层滚动条。
-// 2. 测量独立包裹容器 <div data-kfw-measure="1">，避免 iframe 视口高度反向撑大造成增高循环。
-function buildSandboxedSrcDoc(
-  rawHtml: string,
-  frameId: string,
-  nonce: string,
-  allowScripts: boolean,
-): string {
+function parseUserHtml(rawHtml: string): Document {
   const parser = new DOMParser();
   const trimmed = (rawHtml || '').trim();
   const isFullDoc = /^<!doctype\s|^<html[\s>]/i.test(trimmed);
-  const doc = parser.parseFromString(
+  return parser.parseFromString(
     isFullDoc
       ? trimmed
       : `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${trimmed}</body></html>`,
     'text/html',
   );
+}
+
+// 组装沙箱 iframe 文档：
+// - 无脚本模式：展示 iframe 不含 allow-scripts，由浏览器原生沙箱向所有子框架强制禁止脚本，且不修改 body 子元素结构。
+// - 脚本模式：不包裹 body 子元素，通过遍历 body 子元素边界测量内容高度，避免 100vh 反馈循环与选择器失效。
+function buildSandboxedSrcDoc(
+  rawHtml: string,
+  frameId: string,
+  allowScripts: boolean,
+): string {
+  const doc = parseUserHtml(rawHtml);
 
   doc.querySelectorAll('base').forEach(node => node.remove());
   if (!allowScripts) {
-    stripUntrustedScripting(doc);
+    stripUntrustedScripting(doc, false);
   }
 
   const head = doc.head || doc.documentElement;
@@ -103,34 +97,15 @@ function buildSandboxedSrcDoc(
   baseEl.setAttribute('target', '_blank');
   head.insertBefore(baseEl, head.firstChild);
 
-  if (!allowScripts) {
-    const cspMeta = doc.createElement('meta');
-    cspMeta.setAttribute('http-equiv', 'Content-Security-Policy');
-    cspMeta.setAttribute(
-      'content',
-      `script-src 'nonce-${nonce}'; object-src 'none'; base-uri 'self'`,
-    );
-    head.insertBefore(cspMeta, head.firstChild);
-  }
-
   const hostStyle = doc.createElement('style');
   hostStyle.setAttribute('data-kfw-host', '1');
-  hostStyle.textContent =
-    'html,body{margin:0;padding:0;height:auto!important;min-height:0!important;overflow:hidden!important;}';
+  hostStyle.textContent = 'html,body{margin:0;padding:0;overflow-x:hidden;}';
   head.appendChild(hostStyle);
 
-  if (doc.body) {
-    const measureWrap = doc.createElement('div');
-    measureWrap.setAttribute('data-kfw-measure', '1');
-    measureWrap.setAttribute('style', 'display:flow-root;width:100%;');
-    while (doc.body.firstChild) {
-      measureWrap.appendChild(doc.body.firstChild);
-    }
-    doc.body.appendChild(measureWrap);
-
+  if (allowScripts && doc.body) {
     const bridge = doc.createElement('script');
-    bridge.setAttribute('nonce', nonce);
-    bridge.textContent = `(function(){var id=${JSON.stringify(frameId)};var last=0;var wrap=document.querySelector('[data-kfw-measure="1"]');function report(){if(!wrap)return;var rectH=Math.ceil(wrap.getBoundingClientRect().height);var scrollH=Math.ceil(wrap.scrollHeight);var h=Math.max(rectH,scrollH);if(h>0&&h!==last){last=h;parent.postMessage({type:'kfw-raw-html-height',id:id,height:h},'*');}}document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(!a)return;var targetId=a.getAttribute('href').slice(1);if(!targetId)return;var el=document.getElementById(targetId);if(el){e.preventDefault();el.scrollIntoView({behavior:'smooth'});}});if(typeof ResizeObserver!=='undefined'&&wrap){new ResizeObserver(report).observe(wrap);}window.addEventListener('load',report);document.querySelectorAll('img').forEach(function(img){if(!img.complete){img.addEventListener('load',report,{once:true});img.addEventListener('error',report,{once:true});}});setTimeout(report,60);setTimeout(report,300);report();})();`;
+    bridge.setAttribute('data-kfw-bridge', '1');
+    bridge.textContent = `(function(){var id=${JSON.stringify(frameId)};var last=0;var reports=0;function measure(){var body=document.body;if(!body)return 0;var top=body.getBoundingClientRect().top;var maxBottom=top;var children=body.children;for(var i=0;i<children.length;i++){var el=children[i];if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||el.tagName==='LINK')continue;var r=el.getBoundingClientRect();if(r.bottom>maxBottom)maxBottom=r.bottom;}var cs=getComputedStyle(body);var pb=parseFloat(cs.paddingBottom)||0;return Math.ceil(Math.max(0,maxBottom-top+pb));}function report(){if(reports>40)return;var h=measure();if(h>0&&h!==last){last=h;reports++;parent.postMessage({type:'kfw-raw-html-height',id:id,height:h},'*');}}document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(!a)return;var targetId=a.getAttribute('href').slice(1);if(!targetId)return;var el=document.getElementById(targetId);if(el){e.preventDefault();el.scrollIntoView({behavior:'smooth'});}});if(typeof ResizeObserver!=='undefined'&&document.body){new ResizeObserver(report).observe(document.body);}window.addEventListener('load',report);setTimeout(report,80);setTimeout(report,300);report();})();`;
     doc.body.appendChild(bridge);
   }
 
@@ -149,22 +124,104 @@ export default function RawHtmlArticleFrame({
     () => `kfw-frame-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`,
     [reactId],
   );
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const [measuredHeight, setMeasuredHeight] = useState<number>(minHeight);
+  const contentKey = `${allowScripts ? '1' : '0'}:${html || ''}`;
+  const [measurement, setMeasurement] = useState<{
+    key: string;
+    height: number;
+    truncated: boolean;
+  } | null>(null);
 
+  // 写入沙箱 iframe 文档
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
-    const nonce = generateNonce();
-    iframe.srcdoc = buildSandboxedSrcDoc(
-      html || '',
-      frameId,
-      nonce,
-      allowScripts,
-    );
+    iframe.srcdoc = buildSandboxedSrcDoc(html || '', frameId, allowScripts);
   }, [html, frameId, allowScripts]);
 
+  // 无脚本模式：使用隔离的离线 Shadow DOM 容器测量真实内容高度（宿主视口 vh 恒定、无脚本执行、不改变 iframe DOM 结构）
   useEffect(() => {
+    if (allowScripts) return;
+    const container = containerRef.current;
+    if (!container || typeof ShadowRoot === 'undefined') return;
+
+    const host = document.createElement('div');
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText =
+      'position:absolute;top:0;left:0;width:100%;visibility:hidden;pointer-events:none;z-index:-1;overflow:hidden;height:0;';
+    container.appendChild(host);
+
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const parsed = parseUserHtml(html || '');
+    stripUntrustedScripting(parsed, true);
+
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText =
+      'display:flow-root;width:100%;margin:0;padding:0;box-sizing:border-box;';
+
+    parsed.head.querySelectorAll('style').forEach(styleNode => {
+      const cloned = document.createElement('style');
+      // 将 html/body 选择器映射到测量根容器，保持与 iframe 内一致的盒模型与边距
+      cloned.textContent = (styleNode.textContent || '').replace(
+        /(^|[,}\s])(html|body)(?=[\s,{.:#[])/gi,
+        '$1:host > div',
+      );
+      shadow.appendChild(cloned);
+    });
+    if (parsed.body) {
+      Array.from(parsed.body.childNodes).forEach(node => {
+        wrapper.appendChild(document.importNode(node, true));
+      });
+    }
+    shadow.appendChild(wrapper);
+
+    const updateHeight = () => {
+      const rawH = Math.ceil(
+        Math.max(wrapper.getBoundingClientRect().height, wrapper.scrollHeight),
+      );
+      if (rawH <= 0) return;
+      const isOverLimit = rawH > MAX_FRAME_HEIGHT;
+      const clamped = Math.min(MAX_FRAME_HEIGHT, Math.max(minHeight, rawH));
+      setMeasurement(prev =>
+        prev &&
+        prev.key === contentKey &&
+        prev.height === clamped &&
+        prev.truncated === isOverLimit
+          ? prev
+          : { key: contentKey, height: clamped, truncated: isOverLimit },
+      );
+    };
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updateHeight)
+        : null;
+    ro?.observe(wrapper);
+    ro?.observe(container);
+
+    wrapper.querySelectorAll('img').forEach(img => {
+      if (!img.complete) {
+        img.addEventListener('load', updateHeight, { once: true });
+        img.addEventListener('error', updateHeight, { once: true });
+      }
+    });
+
+    const t1 = window.setTimeout(updateHeight, 60);
+    const t2 = window.setTimeout(updateHeight, 300);
+    updateHeight();
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      ro?.disconnect();
+      host.remove();
+    };
+  }, [html, allowScripts, minHeight, contentKey]);
+
+  // 脚本模式：接收沙箱内上报的内容高度
+  useEffect(() => {
+    if (!allowScripts) return;
     const handleMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data as {
@@ -181,18 +238,37 @@ export default function RawHtmlArticleFrame({
       ) {
         return;
       }
-      const next = Math.min(
-        MAX_FRAME_HEIGHT,
-        Math.max(minHeight, Math.ceil(data.height)),
+      const rawH = Math.ceil(data.height);
+      const isOverLimit = rawH > MAX_FRAME_HEIGHT;
+      const next = Math.min(MAX_FRAME_HEIGHT, Math.max(minHeight, rawH));
+      setMeasurement(prev =>
+        prev &&
+        prev.key === contentKey &&
+        prev.height === next &&
+        prev.truncated === isOverLimit
+          ? prev
+          : { key: contentKey, height: next, truncated: isOverLimit },
       );
-      setMeasuredHeight(prev => (prev === next ? prev : next));
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [frameId, minHeight]);
+  }, [allowScripts, frameId, minHeight, contentKey]);
+
+  // 无脚本模式彻底不含 allow-scripts，由浏览器原生沙箱向所有子框架强制禁止脚本
+  const sandboxValue = allowScripts
+    ? 'allow-scripts allow-popups allow-popups-to-escape-sandbox'
+    : 'allow-popups allow-popups-to-escape-sandbox';
+
+  const activeMeasurement =
+    measurement && measurement.key === contentKey ? measurement : null;
+  // 仅在测量确认正文能完整容纳且未超限时关闭内部滚动，避免正文被截断无法阅读
+  const canDisableScroll =
+    activeMeasurement !== null && !activeMeasurement.truncated;
+  const frameHeight = `${activeMeasurement?.height ?? Math.max(minHeight, FALLBACK_FRAME_HEIGHT)}px`;
 
   return (
     <Box
+      ref={containerRef}
       sx={
         fullWidth
           ? {
@@ -203,6 +279,7 @@ export default function RawHtmlArticleFrame({
             }
           : {
               inlineSize: '100%',
+              position: 'relative',
             }
       }
     >
@@ -210,16 +287,16 @@ export default function RawHtmlArticleFrame({
         component='iframe'
         ref={iframeRef}
         title={title || 'Custom HTML content'}
-        sandbox='allow-scripts allow-popups allow-popups-to-escape-sandbox'
+        sandbox={sandboxValue}
         referrerPolicy='no-referrer'
-        scrolling='no'
+        scrolling={canDisableScroll ? 'no' : 'auto'}
         sx={{
           display: 'block',
           inlineSize: '100%',
-          blockSize: `${measuredHeight}px`,
+          blockSize: frameHeight,
           border: 0,
           backgroundColor: 'transparent',
-          overflow: 'hidden',
+          overflow: canDisableScroll ? 'hidden' : 'auto',
         }}
       />
     </Box>
