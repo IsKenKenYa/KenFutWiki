@@ -107,6 +107,9 @@ jobs:
       - name: Build
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          # 静态资源前缀指向 demo 专用桶：构建时烘焙进产物，
+          # 部署后 JS/CSS/字体整体走 OSS（demo-deploy 上传 dist/static 到桶）
+          ASSET_PREFIX: https://kenfutwiki-demo.cn-nb2.rains3.com
         run: |
           cd web/admin
           echo "VITE_APP_VERSION=${{ needs.version.outputs.tag }}" >> .env.production
