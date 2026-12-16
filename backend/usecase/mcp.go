@@ -253,9 +253,11 @@ func (u *MCPUsecase) GetDoc(ctx context.Context, kbID string, req *domain.MCPGet
 		}
 		navID := ""
 		lang := ""
+		currentActive := false
 		if current, err := u.nodeRepo.GetNodeByID(ctx, release.NodeID); err == nil && current.KBID == kbID {
 			navID = current.NavId
 			lang = current.Lang
+			currentActive = true
 		}
 		detail := &domain.MCPDocDetail{
 			ID:          release.NodeID,
@@ -280,7 +282,7 @@ func (u *MCPUsecase) GetDoc(ctx context.Context, kbID string, req *domain.MCPGet
 			detail.Content = converted
 			detail.ContentType = domain.ContentTypeMD
 		}
-		if u.kenfutContentRepo != nil && release.Type == domain.NodeTypeDocument {
+		if u.kenfutContentRepo != nil && currentActive && release.Type == domain.NodeTypeDocument {
 			meta, err := u.kenfutContentRepo.GetReleaseMetadata(ctx, kbID, release.ID, release.NodeID)
 			if err != nil {
 				return nil, err

@@ -130,7 +130,10 @@ func TestSanitizeMCPAuditPayloadRedactsImportArticle(t *testing.T) {
 		t.Fatalf("NewToolResultJSON failed: %v", err)
 	}
 
-	reqJSON, respJSON := sanitizeMCPAuditPayload("import_article", req, res)
+	reqJSON, respJSON, auditErr := sanitizeMCPAuditPayload("import_article", req, res, "", nil)
+	if auditErr != "" {
+		t.Fatalf("expected empty auditErr on success, got %q", auditErr)
+	}
 	if strings.Contains(string(reqJSON), "TEST_TOKEN") || strings.Contains(string(reqJSON), "secret body") {
 		t.Fatalf("request audit payload leaked sensitive data: %s", string(reqJSON))
 	}
@@ -139,5 +142,18 @@ func TestSanitizeMCPAuditPayloadRedactsImportArticle(t *testing.T) {
 	}
 	if !strings.Contains(string(respJSON), `"imported_images":2`) || !strings.Contains(string(respJSON), `"failed_images_count":1`) {
 		t.Fatalf("expected safe counts in response audit summary, got: %s", string(respJSON))
+	}
+
+	req.Params.Arguments = map[string]any{
+		"url":    "https://example.test/private?token=TEST_TOKEN",
+		"format": "https://example.test/leak?token=TEST_TOKEN",
+	}
+	errRes := mcp.NewToolResultError(`failed to fetch article: Get "https://example.test/private?token=TEST_TOKEN": dial tcp timeout`)
+	errReqJSON, _, sanitizedErr := sanitizeMCPAuditPayload("import_article", req, errRes, mcpResultText(errRes), nil)
+	if strings.Contains(string(errReqJSON), "TEST_TOKEN") || !strings.Contains(string(errReqJSON), `"format":"invalid"`) {
+		t.Fatalf("invalid format was not allowlisted in request audit summary: %s", string(errReqJSON))
+	}
+	if strings.Contains(sanitizedErr, "TEST_TOKEN") || sanitizedErr != "import_article_failed" {
+		t.Fatalf("error message leaked URL or was not normalized: %q", sanitizedErr)
 	}
 }

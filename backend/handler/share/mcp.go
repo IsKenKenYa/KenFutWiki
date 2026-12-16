@@ -299,7 +299,7 @@ func (h *MCPServerHandler) recordToolCall(ctx context.Context, request mcp.CallT
 	if session := server.ClientSessionFromContext(ctx); session != nil {
 		call.MCPSessionID = session.SessionID()
 	}
-	reqJSON, respJSON := sanitizeMCPAuditPayload(request.Params.Name, request, result)
+	reqJSON, respJSON, auditErr := sanitizeMCPAuditPayload(request.Params.Name, request, result, errorMessage, callErr)
 	if len(reqJSON) > 0 {
 		call.ToolCallReq = domain.MCPJSON(reqJSON)
 	}
@@ -309,9 +309,7 @@ func (h *MCPServerHandler) recordToolCall(ctx context.Context, request mcp.CallT
 		}
 		call.ToolCallResp = string(respJSON)
 	}
-	if callErr != nil {
-		call.Error = callErr.Error()
-	}
+	call.Error = auditErr
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
 	if err := h.mcpRepo.InsertMCPCall(auditCtx, call); err != nil {
@@ -319,16 +317,28 @@ func (h *MCPServerHandler) recordToolCall(ctx context.Context, request mcp.CallT
 	}
 }
 
-func sanitizeMCPAuditPayload(toolName string, request mcp.CallToolRequest, result *mcp.CallToolResult) ([]byte, []byte) {
+func sanitizeMCPAuditPayload(toolName string, request mcp.CallToolRequest, result *mcp.CallToolResult, errorMessage string, callErr error) ([]byte, []byte, string) {
+	auditErr := errorMessage
+	if callErr != nil {
+		auditErr = callErr.Error()
+	}
 	if toolName != "import_article" {
 		reqJSON, _ := json.Marshal(request)
 		respJSON, _ := json.Marshal(result)
-		return reqJSON, respJSON
+		return reqJSON, respJSON, auditErr
+	}
+	rawFormat := strings.ToLower(strings.TrimSpace(request.GetString("format", "markdown")))
+	safeFormat := "invalid"
+	switch rawFormat {
+	case "", "markdown":
+		safeFormat = "markdown"
+	case "html", "raw_html":
+		safeFormat = rawFormat
 	}
 	reqSummary := map[string]any{
 		"name": toolName,
 		"arguments": map[string]any{
-			"format":     request.GetString("format", "markdown"),
+			"format":     safeFormat,
 			"has_url":    strings.TrimSpace(request.GetString("url", "")) != "",
 			"html_bytes": len(request.GetString("html", "")),
 			"redacted":   true,
@@ -348,9 +358,17 @@ func sanitizeMCPAuditPayload(toolName string, request mcp.CallToolRequest, resul
 			}
 		}
 	}
+	if auditErr != "" {
+		switch auditErr {
+		case "permission denied", domain.ErrMCPReadOnly.Error(), "unknown tool":
+			// 固定安全类别保持原值
+		default:
+			auditErr = "import_article_failed"
+		}
+	}
 	reqJSON, _ := json.Marshal(reqSummary)
 	respJSON, _ := json.Marshal(respSummary)
-	return reqJSON, respJSON
+	return reqJSON, respJSON, auditErr
 }
 
 func mcpScopeList(authInfo *domain.MCPAuthInfo) []string {

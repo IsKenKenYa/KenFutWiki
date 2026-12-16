@@ -454,7 +454,8 @@ func (r *NodeRepository) Restore(ctx context.Context, kbID string, ids []string)
 	})
 }
 
-// RestoreDrafts 仅将回收站中真实处于已删除状态的节点及其已删除子树恢复为草稿，不自动重新发布或重建公开检索索引。
+// RestoreDrafts 仅将回收站中真实处于已删除状态的节点及其已删除子树恢复为草稿，
+// 并从当前最新公开清单中移除对应条目（保留历史发布快照），确保显式发布前不暴露于公开站。
 func (r *NodeRepository) RestoreDrafts(ctx context.Context, kbID string, ids []string) ([]string, error) {
 	var restoredIDs []string
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -468,20 +469,24 @@ func (r *NodeRepository) RestoreDrafts(ctx context.Context, kbID string, ids []s
 			return gorm.ErrRecordNotFound
 		}
 		allIDs := r.collectAllChildNodeIDsUnscoped(tx, kbID, seedIDs)
-		if err := tx.Unscoped().Model(&domain.Node{}).
-			Where("kb_id = ? AND id IN ? AND deleted_at IS NOT NULL", kbID, allIDs).
-			Pluck("id", &restoredIDs).Error; err != nil {
+		if err := tx.Raw(
+			`UPDATE nodes
+			 SET deleted_at = NULL, status = ?
+			 WHERE kb_id = ? AND id IN ? AND deleted_at IS NOT NULL
+			 RETURNING id`,
+			domain.NodeStatusDraft, kbID, allIDs,
+		).Scan(&restoredIDs).Error; err != nil {
 			return err
 		}
 		if len(restoredIDs) == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		return tx.Unscoped().Model(&domain.Node{}).
-			Where("kb_id = ? AND id IN ? AND deleted_at IS NOT NULL", kbID, restoredIDs).
-			Updates(map[string]any{
-				"deleted_at": nil,
-				"status":     domain.NodeStatusDraft,
-			}).Error
+		return tx.Exec(
+			`DELETE FROM kb_release_node_releases
+			 WHERE kb_id = ? AND node_id IN ?
+			   AND release_id = (SELECT id FROM kb_releases WHERE kb_id = ? ORDER BY created_at DESC, id DESC LIMIT 1)`,
+			kbID, restoredIDs, kbID,
+		).Error
 	})
 	if err != nil {
 		return nil, err
