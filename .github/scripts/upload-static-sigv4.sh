@@ -27,9 +27,11 @@ while IFS= read -r f; do
     *.map)   ct="application/json" ;;
     *)       ct="$DEFAULT_CT" ;;
   esac
+  # 偶发 TLS/网络抖动（curl exit 35）自动重试；curl 失败时捕获为 000 由下方统计
   code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 \
+    --connect-timeout 20 --retry 3 --retry-delay 2 --retry-all-errors \
     --aws-sigv4 "aws:amz:us-east-1:s3" --user "$AK:$SK" \
-    -X PUT -H "Content-Type: $ct" -T "$f" "$BASE/$DEST_BASE/$rel")
+    -X PUT -H "Content-Type: $ct" -T "$f" "$BASE/$DEST_BASE/$rel" || echo 000)
   if [ "$code" = "200" ]; then
     count=$((count + 1))
   else
