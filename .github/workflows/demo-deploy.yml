@@ -152,7 +152,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     needs: [version, build-backend, build-web]
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -176,6 +176,7 @@ jobs:
           username: ${{ secrets.DEMO_SSH_USER }}
           key: ${{ secrets.DEMO_SSH_KEY }}
           envs: IMAGE_TAG
+          command_timeout: 30m
           script: |
             set -euo pipefail
             cd ${{ env.DEPLOY_DIR }}
@@ -200,8 +201,17 @@ jobs:
             for img in "${images[@]}"; do
               case "$img" in
                 chaitin-registry*)
-                  # 华为云国内 registry 直连即可
-                  docker pull "$img" >/dev/null 2>&1 || docker pull "$img"
+                  # 华为云国内 registry 直连，偶发网络抖动挂起：3 次重试
+                  ok=0
+                  for attempt in 1 2 3; do
+                    if timeout 120 docker pull "$img" >/dev/null 2>&1; then
+                      ok=1
+                      break
+                    fi
+                    echo "  chaitin 拉取失败（第 $attempt 次），30 秒后重试…"
+                    sleep 30
+                  done
+                  [ "$ok" = "1" ] || { echo "chaitin 镜像 $img 拉取失败"; exit 1; }
                   continue ;;
               esac
               base="${img#dockerproxy.net/}"
