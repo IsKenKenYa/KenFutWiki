@@ -41,7 +41,7 @@ const BarTrend = ({ chartData, height, text }: PropsData) => {
         ) => {
           if (params[0]) {
             const { name, seriesName, value } = params[0];
-            return `<div style="font-family: G;min-width: 80px">
+            return `<div style="font-family: 'HarmonyOS Sans SC';min-width: 80px">
               ${name || '-'}
               <div>${seriesName} <span style='font-weight: 700'>${value || 0}</span></div>
             </div>`;

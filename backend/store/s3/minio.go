@@ -191,6 +191,17 @@ func (h *ClientHolder) snapshot() *domain.StorageSetting {
 	return h.defaultSetting()
 }
 
+// SettingSnapshot 返回当前生效存储配置的副本（尚未加载时返回环境变量默认值副本）
+func (h *ClientHolder) SettingSnapshot() *domain.StorageSetting {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.setting != nil {
+		copied := *h.setting
+		return &copied
+	}
+	return h.defaultSetting()
+}
+
 // PutObject 上传对象到当前配置的桶
 func (h *ClientHolder) PutObject(ctx context.Context, objectName string, reader io.Reader, size int64, opts minio.PutObjectOptions) (minio.UploadInfo, error) {
 	c, s, err := h.current(ctx)
@@ -198,6 +209,15 @@ func (h *ClientHolder) PutObject(ctx context.Context, objectName string, reader 
 		return minio.UploadInfo{}, err
 	}
 	return c.PutObject(ctx, s.Bucket, objectName, reader, size, opts)
+}
+
+// StatObject 查询对象元信息；对象不存在时返回 S3 错误响应，由调用方判定
+func (h *ClientHolder) StatObject(ctx context.Context, objectName string) (minio.ObjectInfo, error) {
+	c, s, err := h.current(ctx)
+	if err != nil {
+		return minio.ObjectInfo{}, err
+	}
+	return c.StatObject(ctx, s.Bucket, objectName, minio.GetObjectOptions{})
 }
 
 // Bucket 当前生效的桶名

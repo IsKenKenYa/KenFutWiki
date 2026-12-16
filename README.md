@@ -129,4 +129,4 @@ iskenkenya/kenfutwiki-app      # 公开站点
 
 ### 第三方字体
 
-公开站点与管理端使用 **HarmonyOS Sans SC** 字体（Copyright 2021 Huawei Device Co., Ltd.），依据华为《HarmonyOS Sans Fonts License Agreement》随软件免费商用；字体文件以官方原始文件（未修改）由对象存储分发，协议原文见 [docs/licenses/HarmonyOS-Sans-Fonts-License.txt](docs/licenses/HarmonyOS-Sans-Fonts-License.txt)。
+公开站点与管理端使用 **HarmonyOS Sans SC** 字体（Copyright 2021 Huawei Device Co., Ltd.），依据华为《HarmonyOS Sans Fonts License Agreement》随软件免费商用；字体文件保持官方原始文件（未修改）随后端镜像分发。后端在配置对象存储后自动将字体同步到存储桶并优先经对象存储分发（`/share/v1/fonts/all.css` 动态生成字体样式表），未配置对象存储或同步不可用时回退为后端直接提供内嵌字体。协议原文见 [docs/licenses/HarmonyOS-Sans-Fonts-License.txt](docs/licenses/HarmonyOS-Sans-Fonts-License.txt)。

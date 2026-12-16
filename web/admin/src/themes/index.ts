@@ -13,7 +13,7 @@ const componentStyleOverrides = (
   MuiCssBaseline: {
     styleOverrides: {
       body: {
-        fontFamily: "G, 'PingFang SC', sans-serif",
+        fontFamily: "'HarmonyOS Sans SC', 'PingFang SC', sans-serif",
       },
     },
   },
@@ -299,7 +299,7 @@ const themeOptions = [
     //   },
     // },
     typography: {
-      fontFamily: 'G, PingFang SC, sans-serif',
+      fontFamily: "'HarmonyOS Sans SC', 'PingFang SC', sans-serif",
     },
 
     shadows: [
@@ -330,7 +330,7 @@ const theme = createTheme(
     cssVariables: true,
     palette: lightPalette,
     typography: {
-      fontFamily: "G, 'PingFang SC', sans-serif",
+      fontFamily: "'HarmonyOS Sans SC', 'PingFang SC', sans-serif",
     },
     shadows: [
       ...defaultTheme.shadows.slice(0, 8),

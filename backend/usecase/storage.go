@@ -19,18 +19,20 @@ import (
 )
 
 type StorageUsecase struct {
-	logger   *log.Logger
-	config   *config.Config
-	repo     *pg.SystemSettingRepo
-	s3Client *s3.ClientHolder
+	logger      *log.Logger
+	config      *config.Config
+	repo        *pg.SystemSettingRepo
+	s3Client    *s3.ClientHolder
+	fontUsecase *FontUsecase
 }
 
-func NewStorageUsecase(logger *log.Logger, config *config.Config, repo *pg.SystemSettingRepo, s3Client *s3.ClientHolder) *StorageUsecase {
+func NewStorageUsecase(logger *log.Logger, config *config.Config, repo *pg.SystemSettingRepo, s3Client *s3.ClientHolder, fontUsecase *FontUsecase) *StorageUsecase {
 	return &StorageUsecase{
-		logger:   logger.WithModule("usecase.storage"),
-		config:   config,
-		repo:     repo,
-		s3Client: s3Client,
+		logger:      logger.WithModule("usecase.storage"),
+		config:      config,
+		repo:        repo,
+		s3Client:    s3Client,
+		fontUsecase: fontUsecase,
 	}
 }
 
@@ -92,6 +94,8 @@ func (u *StorageUsecase) UpdateSetting(ctx context.Context, req *domain.StorageS
 		u.logger.Error("rebuild storage client after save failed", log.Error(err))
 	}
 	u.logger.Info("storage setting updated", log.String("endpoint", req.Endpoint), log.String("provider", req.Provider))
+	// 存储配置变更后后台把内嵌字体同步到新存储桶
+	u.fontUsecase.EnsureSync()
 
 	detail := &domain.StorageSettingDetail{
 		Setting:   u.mask(req),
@@ -153,6 +157,7 @@ func (u *StorageUsecase) ResetSetting(ctx context.Context) error {
 		u.logger.Warn("rebuild storage client after reset failed", log.Error(err))
 	}
 	u.logger.Info("storage setting reset to env default")
+	u.fontUsecase.EnsureSync()
 	return nil
 }
 

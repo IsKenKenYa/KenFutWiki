@@ -22,6 +22,8 @@ func main() {
 	if err := setup.CheckInitCert(); err != nil {
 		panic(err)
 	}
+	// 启动后在后台把内嵌字体同步到已配置的对象存储；未配置或失败时保持内嵌回退
+	app.FontUsecase.EnsureSync()
 	port := app.Config.HTTP.Port
 	app.Logger.Info(fmt.Sprintf("Starting server on port %d", port))
 	app.HTTPServer.Echo.Logger.Fatal(app.HTTPServer.Echo.Start(fmt.Sprintf(":%d", port)))

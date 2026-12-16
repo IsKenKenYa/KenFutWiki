@@ -1,4 +1,3 @@
-import '@/assets/fonts/font.css';
 import { postApiV1UserLogin } from '@/request/User';
 import Bgi from '@/assets/images/login-bgi.png';
 import Logo from '@/assets/images/logo.png';

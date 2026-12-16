@@ -11,6 +11,7 @@ import (
 	"github.com/chaitin/panda-wiki/log"
 	"github.com/chaitin/panda-wiki/server/http"
 	"github.com/chaitin/panda-wiki/telemetry"
+	"github.com/chaitin/panda-wiki/usecase"
 )
 
 func createApp() (*App, error) {
@@ -36,4 +37,5 @@ type App struct {
 	Config        *config.Config
 	Logger        *log.Logger
 	Telemetry     *telemetry.Client
+	FontUsecase   *usecase.FontUsecase
 }

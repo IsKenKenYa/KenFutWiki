@@ -1,4 +1,3 @@
-import '@/assets/fonts/font.css';
 import '@/assets/styles/index.css';
 import '@/assets/styles/markdown.css';
 import { wrapWindowOpen } from './utils/getBasename';

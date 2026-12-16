@@ -33,7 +33,7 @@ const PieTrend = ({ chartData, height, text }: PropsData) => {
         confine: true,
         formatter: (params: { name: string; value: number }) => {
           const { name, value } = params;
-          return `<div style="font-family: G;color: #21222D;display: flex;gap: 16px; min-width: 100px">
+          return `<div style="font-family: 'HarmonyOS Sans SC';color: #21222D;display: flex;gap: 16px; min-width: 100px">
           <div style='color: rgba(33,34,35,0.5);flex-grow: 1;'>${name || '-'}</div>
           <div style='font-weight: 700;flex-shrink: 0'>${value || 0}</div>
           </div>`;

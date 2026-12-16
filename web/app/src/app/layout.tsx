@@ -16,11 +16,8 @@ import { getLocale, getMessages } from 'next-intl/server';
 import { localeHtmlLang } from '@/i18n/routing';
 import './globals.css';
 
-// 字体走对象存储：官方未修改的 HarmonyOS Sans SC 源文件（TTF），
-// all.css 的 @font-face 指向桶上同目录源文件，源站零字体流量
-const FONT_CSS_URL =
-  process.env.FONT_CSS_URL ||
-  'https://kenfutwiki-demo.cn-nb2.rains3.com/fonts/harmonyos-sc/all.css';
+// 字体样式表由 API 动态生成（{basePath}/share/v1/fonts/all.css）：配置了
+// 对象存储时字体走存储分发，否则回退 API 内嵌的官方 HarmonyOS Sans SC 源文件
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -91,14 +88,16 @@ const Layout = async ({
 
   const basePath = getBasePath(kbDetail?.base_url || '');
   const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
+  const fontCssUrl =
+    process.env.FONT_CSS_URL || `${basePath}/share/v1/fonts/all.css`;
 
   return (
     <html
       lang={localeHtmlLang[locale as keyof typeof localeHtmlLang] ?? 'zh-CN'}
     >
       <head>
-        {/* 字体样式表来自对象存储（未修改的官方 HarmonyOS Sans SC 源文件） */}
-        <link rel='stylesheet' href={FONT_CSS_URL} />
+        {/* 字体样式表由 API 动态生成（对象存储或内嵌源文件） */}
+        <link rel='stylesheet' href={fontCssUrl} />
       </head>
       <Script
         id='base-path'

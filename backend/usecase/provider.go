@@ -34,6 +34,7 @@ var ProviderSet = wire.NewSet(
 	NewCrawlerUsecase,
 	NewCreationUsecase,
 	NewFileUsecase,
+	NewFontUsecase,
 	NewSitemapUsecase,
 	NewStatUseCase,
 	NewCommentUsecase,

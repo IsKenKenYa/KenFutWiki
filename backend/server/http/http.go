@@ -129,9 +129,12 @@ func NewEcho(
 	e.Use(middleware.GzipWithConfig(middleware.GzipConfig{
 		Level: 5,
 		Skipper: func(c echo.Context) bool {
-			// SSE 流式回答不做缓冲压缩，保证逐字推送
-			return strings.HasPrefix(c.Request().URL.Path, "/share/v1/chat/message") ||
-				strings.HasPrefix(c.Request().URL.Path, "/mcp")
+			// SSE 流式回答不做缓冲压缩，保证逐字推送；字体样式表与内嵌 TTF
+			// 已压缩或体积很小，跳过 gzip 避免无谓 CPU 开销
+			path := c.Request().URL.Path
+			return strings.HasPrefix(path, "/share/v1/chat/message") ||
+				strings.HasPrefix(path, "/mcp") ||
+				strings.HasPrefix(path, "/share/v1/fonts/")
 		},
 	}))
 

@@ -51,7 +51,7 @@ const KBSelect = () => {
             pr: 2,
             height: 32,
             fontSize: 14,
-            fontFamily: 'G',
+            fontFamily: 'HarmonyOS Sans SC',
             transition: 'all 0.3s',
             '.MuiSelect-select': {
               width: 'calc(100% + 48px)',
@@ -144,7 +144,7 @@ const KBSelect = () => {
               key={item.id}
               value={item.id}
               sx={{
-                fontFamily: 'G',
+                fontFamily: 'HarmonyOS Sans SC',
                 height: '40px',
                 '&:hover .hover-del-space-icon': { display: 'inline-flex' },
               }}

@@ -127,7 +127,11 @@ func createApp() (*App, error) {
 	appHandler := v1.NewAppHandler(echo, baseHandler, logger, authMiddleware, appUsecase, modelUsecase, conversationUsecase, configConfig)
 	fileHandler := v1.NewFileHandler(echo, baseHandler, logger, authMiddleware, configConfig, fileUsecase)
 	modelHandler := v1.NewModelHandler(echo, baseHandler, logger, authMiddleware, modelUsecase, llmUsecase)
-	storageUsecase := usecase.NewStorageUsecase(logger, configConfig, systemSettingRepo, clientHolder)
+	fontUsecase, err := usecase.NewFontUsecase(logger, clientHolder)
+	if err != nil {
+		return nil, err
+	}
+	storageUsecase := usecase.NewStorageUsecase(logger, configConfig, systemSettingRepo, clientHolder, fontUsecase)
 	storageHandler := v1.NewStorageHandler(echo, baseHandler, logger, authMiddleware, storageUsecase)
 	conversationHandler := v1.NewConversationHandler(echo, baseHandler, logger, authMiddleware, conversationUsecase)
 	mqConsumer, err := mq.NewMQConsumer(configConfig, logger)
@@ -223,6 +227,7 @@ func createApp() (*App, error) {
 	shareContributeHandler := share.NewShareContributeHandler(echo, baseHandler, logger, contributeUsecase)
 	shareSSOHandler := share.NewShareSSOHandler(echo, baseHandler, logger, authUsecase)
 	shareDocumentFeedbackHandler := share.NewShareDocumentFeedbackHandler(echo, baseHandler, logger, documentFeedbackUsecase)
+	shareFontHandler := share.NewShareFontHandler(echo, baseHandler, logger, fontUsecase)
 	shareHandler := &share.ShareHandler{
 		ShareFeedHandler:             shareFeedHandler,
 		ShareNodeVoteHandler:         shareNodeVoteHandler,
@@ -244,6 +249,7 @@ func createApp() (*App, error) {
 		ShareContributeHandler:       shareContributeHandler,
 		ShareSSOHandler:              shareSSOHandler,
 		ShareDocumentFeedbackHandler: shareDocumentFeedbackHandler,
+		ShareFontHandler:             shareFontHandler,
 	}
 	client, err := telemetry.NewClient(logger, knowledgeBaseRepository, modelUsecase, userUsecase, nodeRepository, conversationRepository, mcpRepository, configConfig)
 	if err != nil {
@@ -256,6 +262,7 @@ func createApp() (*App, error) {
 		Config:        configConfig,
 		Logger:        logger,
 		Telemetry:     client,
+		FontUsecase:   fontUsecase,
 	}
 	return app, nil
 }
@@ -269,4 +276,5 @@ type App struct {
 	Config        *config.Config
 	Logger        *log.Logger
 	Telemetry     *telemetry.Client
+	FontUsecase   *usecase.FontUsecase
 }
