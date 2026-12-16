@@ -179,19 +179,43 @@ jobs:
           script: |
             set -euo pipefail
             cd ${{ env.DEPLOY_DIR }}
-            # compose 内镜像引用经国内加速前缀（REGISTRY_PREFIX 在服务器 .env 配置，
-            # 服务器直连 Docker Hub 超时）；公开镜像匿名可拉。
-            # 加速站偶发限流（toomanyrequests）：pull 失败则等待重试，最多 4 轮。
-            pull_ok=0
-            for attempt in 1 2 3 4; do
-              if docker compose -f ${{ env.COMPOSE_FILE }} pull; then
-                pull_ok=1
-                break
-              fi
-              echo "pull 失败（第 $attempt 次），等待 45 秒后重试…"
-              sleep 45
+            # 服务器直连 Docker Hub 超时，全部经国内加速代理拉取。
+            # 加速站对并发请求限流（toomanyrequests）：compose pull 一次拉
+            # 8 个镜像必触发；改为串行逐镜像拉取，每个镜像在三个代理间
+            # 自动回退，拉取后 retag 成 compose 引用的主前缀名。
+            MAIN=dockerproxy.net
+            FALLBACKS="docker.1ms.run hub.rat.dev"
+            images=(
+              "$MAIN/iskenkenya/kenfutwiki-app:demo"
+              "$MAIN/iskenkenya/kenfutwiki-api:demo"
+              "$MAIN/iskenkenya/kenfutwiki-consumer:demo"
+              "$MAIN/iskenkenya/kenfutwiki-nginx:demo"
+              "$MAIN/library/redis:7.4.2-alpine"
+              "$MAIN/library/caddy:2.10.0-alpine"
+              "chaitin-registry.cn-hangzhou.cr.aliyuncs.com/chaitin/postgres-zhparser:17.6-bookworm"
+              "chaitin-registry.cn-hangzhou.cr.aliyuncs.com/chaitin/panda-wiki-nats:2.11.3-alpine"
+            )
+            for img in "${images[@]}"; do
+              case "$img" in
+                chaitin-registry*)
+                  # 华为云国内 registry 直连即可
+                  docker pull "$img" >/dev/null 2>&1 || docker pull "$img"
+                  continue ;;
+              esac
+              base="${img#dockerproxy.net/}"
+              pulled=0
+              for prefix in $MAIN $FALLBACKS; do
+                if docker pull "$prefix/$base" >/dev/null 2>&1; then
+                  docker tag "$prefix/$base" "$img"
+                  pulled=1
+                  break
+                fi
+                echo "  $prefix 拉取失败，尝试下一个代理…"
+                sleep 10
+              done
+              [ "$pulled" = "1" ] || { echo "所有代理均无法拉取 $img"; exit 1; }
+              echo "✓ $img"
             done
-            [ "$pull_ok" = "1" ] || { echo "多次重试后 pull 仍失败"; exit 1; }
             docker compose -f ${{ env.COMPOSE_FILE }} up -d --remove-orphans
             # 清理悬空镜像与旧构建缓存，防止磁盘被无用镜像占满
             docker image prune -f
