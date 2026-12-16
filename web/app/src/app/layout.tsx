@@ -21,19 +21,19 @@ const harmonySans = localFont({
   variable: '--font-harmony',
   src: [
     {
-      path: '../assets/fonts/harmonyos-sans-sc-bold.ttf',
+      path: '../assets/fonts/harmonyos-sans-sc-bold-subset.woff2',
       weight: '700',
     },
     {
-      path: '../assets/fonts/harmonyos-sans-sc-medium.ttf',
+      path: '../assets/fonts/harmonyos-sans-sc-medium-subset.woff2',
       weight: '500',
     },
     {
-      path: '../assets/fonts/harmonyos-sans-sc-regular.ttf',
+      path: '../assets/fonts/harmonyos-sans-sc-regular-subset.woff2',
       weight: '400',
     },
     {
-      path: '../assets/fonts/harmonyos-sans-sc-light.ttf',
+      path: '../assets/fonts/harmonyos-sans-sc-light-subset.woff2',
       weight: '300',
     },
   ],

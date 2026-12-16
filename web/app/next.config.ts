@@ -9,7 +9,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: false,
   allowedDevOrigins: ['10.10.18.71'],
   output: 'standalone',
-  assetPrefix: '/panda-wiki-app-assets',
+  // 静态资源前缀：默认经反向代理路径段访问源站；配置 ASSET_PREFIX（如
+  // 对象存储公开域名）后，JS/CSS/字体等静态资源整体走 OSS/CDN，
+  // 源站低上行带宽（如 5Mbps）不再成为页面加载瓶颈。
+  // 配套动作：部署时需将 dist/static 同步到该前缀对应的 _next/static 路径。
+  assetPrefix: process.env.ASSET_PREFIX || '/panda-wiki-app-assets',
   logging: {
     fetches: {
       fullUrl: true,

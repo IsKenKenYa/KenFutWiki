@@ -92,6 +92,10 @@ services:
     environment:
       # 服务端渲染/代理的 API 目标（httpClient baseUrl 与 proxy 转发都用 TARGET）
       - TARGET=http://panda-wiki-api:8000
+      # 静态资源（JS/CSS/字体）前缀：指向对象存储公开域名后资源整体走 OSS，
+      # 部署脚本自动把镜像内 dist/static 同步到桶 _next/static 路径。
+      # 不配置则回落默认反代路径 /panda-wiki-app-assets（源站直出）。
+      - ASSET_PREFIX=${ASSET_PREFIX}
     ports:
       # 宿主 80 端口归宝塔 nginx，反代目标绑回环，不暴露公网
       - "127.0.0.1:3010:3010"

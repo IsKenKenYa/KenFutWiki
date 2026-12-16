@@ -179,6 +179,8 @@ jobs:
           script: |
             set -euo pipefail
             cd ${{ env.DEPLOY_DIR }}
+            # ASSET_PREFIX 占位 ensure：后续同步脚本依赖该键存在（空值=资源走源站反代路径）
+            grep -q "^ASSET_PREFIX=" .env || echo "ASSET_PREFIX=" >> .env
             # 服务器直连 Docker Hub 超时，全部经国内加速代理拉取。
             # 加速站对并发请求限流（toomanyrequests）：compose pull 一次拉
             # 8 个镜像必触发；改为串行逐镜像拉取，每个镜像在三个代理间
@@ -216,6 +218,41 @@ jobs:
               [ "$pulled" = "1" ] || { echo "所有代理均无法拉取 $img"; exit 1; }
               echo "✓ $img"
             done
+
+            # 静态资源同步到对象存储：ASSET_PREFIX 已配置时（如雨云桶公开
+            # 域名），把 app 容器内 dist/static 镜像到桶 _next/static 路径，
+            # 页面 JS/CSS/字体整体走 OSS，源站低上行带宽不再是瓶颈。
+            if [ -n "${ASSET_PREFIX:-}" ]; then
+              rm -rf .asset-sync && mkdir -p .asset-sync
+              docker compose -f ${{ env.COMPOSE_FILE }} create --build app >/dev/null 2>&1 || \
+                docker compose -f ${{ env.COMPOSE_FILE }} create app >/dev/null
+              docker cp kenfutwiki-demo-app:/app/app/dist/static .asset-sync/
+              docker rm kenfutwiki-demo-app >/dev/null
+              mc_pull() {
+                for p in dockerproxy.net docker.1ms.run hub.rat.dev; do
+                  docker pull "$p/minio/mc" >/dev/null 2>&1 && { MC_IMAGE="$p/minio/mc"; return 0; }
+                  sleep 10
+                done
+                return 1
+              }
+              mc_pull
+              AK=$(grep -E "^S3_ACCESS_KEY=" .env | cut -d= -f2)
+              SK=$(grep -E "^S3_SECRET_KEY=" .env | cut -d= -f2)
+              ENDPOINT=$(grep -E "^S3_ENDPOINT=" .env | cut -d= -f2)
+              BUCKET=$(grep -E "^S3_BUCKET=" .env | cut -d= -f2)
+              docker run --rm \
+                -v /home/kenfutwiki/.scratch/mc-data:/root/.mc \
+                -v /home/kenfutwiki/kenfutwiki/.asset-sync/static:/asset:ro \
+                -e MC_HOST_demo="https://$AK:$SK@$ENDPOINT" \
+                "$MC_IMAGE" mirror --overwrite --remove /asset "demo/$BUCKET/_next/static"
+              docker run --rm \
+                -v /home/kenfutwiki/.scratch/mc-data:/root/.mc \
+                -e MC_HOST_demo="https://$AK:$SK@$ENDPOINT" \
+                "$MC_IMAGE" anonymous set download "demo/$BUCKET/_next/static"
+              echo "静态资源已同步至桶 $BUCKET/_next/static"
+              rm -rf .asset-sync
+            fi
+
             docker compose -f ${{ env.COMPOSE_FILE }} up -d --remove-orphans
             # 清理悬空镜像与旧构建缓存，防止磁盘被无用镜像占满
             docker image prune -f
