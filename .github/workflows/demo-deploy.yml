@@ -191,20 +191,34 @@ jobs:
             # 自动回退，拉取后 retag 成 compose 引用的主前缀名。
             MAIN=dockerproxy.net
             FALLBACKS="docker.1ms.run hub.rat.dev"
-            images=(
-              "$MAIN/iskenkenya/kenfutwiki-app:demo"
-              "$MAIN/iskenkenya/kenfutwiki-api:demo"
-              "$MAIN/iskenkenya/kenfutwiki-consumer:demo"
-              "$MAIN/iskenkenya/kenfutwiki-nginx:demo"
-              "$MAIN/library/redis:7.4.2-alpine"
-              "$MAIN/library/caddy:2.10.0-alpine"
-              "chaitin-registry.cn-hangzhou.cr.aliyuncs.com/chaitin/postgres-zhparser:17.6-bookworm"
-              "chaitin-registry.cn-hangzhou.cr.aliyuncs.com/chaitin/panda-wiki-nats:2.11.3-alpine"
-            )
-            # 本地已有镜像则跳过拉取：compose up 用本地镜像即可，避免
-            # 部署期对加速站/chaitin registry 网络的依赖（只有镜像内容
-            # 更新时才会真正重新拉取）
-            for img in "${images[@]}"; do
+            # 业务镜像每次部署必须重新拉取：CI 每次 push 都重推 demo tag，
+            # 本地同名 tag 是旧版本，跳过拉取会导致服务器永远跑旧镜像
+            for img in \
+              iskenkenya/kenfutwiki-app:demo \
+              iskenkenya/kenfutwiki-api:demo \
+              iskenkenya/kenfutwiki-consumer:demo \
+              iskenkenya/kenfutwiki-nginx:demo; do
+              pulled=0
+              for prefix in $MAIN $FALLBACKS; do
+                if timeout 180 docker pull "$prefix/$img" >/dev/null 2>&1; then
+                  docker tag "$prefix/$img" "$MAIN/$img"
+                  pulled=1
+                  break
+                fi
+                echo "  $prefix 拉取 $img 失败，尝试下一个代理…"
+                sleep 10
+              done
+              [ "$pulled" = "1" ] || { echo "所有代理均无法拉取 $img"; exit 1; }
+              echo "✓ $img"
+            done
+
+            # 第三方基础镜像版本固定不随部署变化：本地已有则跳过，
+            # 避免部署期对加速站/chaitin registry 网络的依赖
+            for img in \
+              "$MAIN/library/redis:7.4.2-alpine" \
+              "$MAIN/library/caddy:2.10.0-alpine" \
+              "chaitin-registry.cn-hangzhou.cr.aliyuncs.com/chaitin/postgres-zhparser:17.6-bookworm" \
+              "chaitin-registry.cn-hangzhou.cr.aliyuncs.com/chaitin/panda-wiki-nats:2.11.3-alpine"; do
               if docker image inspect "$img" >/dev/null 2>&1; then
                 echo "  本地已有 $img，跳过拉取"
                 continue
@@ -231,20 +245,21 @@ jobs:
                   fi
                   echo "chaitin 镜像 $img 拉取失败且本地无缓存"
                   exit 1 ;;
+                *)
+                  base="${img#dockerproxy.net/}"
+                  pulled=0
+                  for prefix in $MAIN $FALLBACKS; do
+                    if timeout 180 docker pull "$prefix/$base" >/dev/null 2>&1; then
+                      docker tag "$prefix/$base" "$img"
+                      pulled=1
+                      break
+                    fi
+                    echo "  $prefix 拉取失败，尝试下一个代理…"
+                    sleep 10
+                  done
+                  [ "$pulled" = "1" ] || { echo "所有代理均无法拉取 $img"; exit 1; }
+                  echo "✓ $img" ;;
               esac
-              base="${img#dockerproxy.net/}"
-              pulled=0
-              for prefix in $MAIN $FALLBACKS; do
-                if docker pull "$prefix/$base" >/dev/null 2>&1; then
-                  docker tag "$prefix/$base" "$img"
-                  pulled=1
-                  break
-                fi
-                echo "  $prefix 拉取失败，尝试下一个代理…"
-                sleep 10
-              done
-              [ "$pulled" = "1" ] || { echo "所有代理均无法拉取 $img"; exit 1; }
-              echo "✓ $img"
             done
 
             # 静态资源同步到对象存储：服务器 .env 的 ASSET_PREFIX 已配置时
