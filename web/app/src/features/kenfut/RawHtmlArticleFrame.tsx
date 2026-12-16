@@ -157,9 +157,13 @@ export default function RawHtmlArticleFrame({
     stripUntrustedScripting(parsed, true);
 
     const wrapper = document.createElement('div');
+    // 使用 all: initial 隔绝宿主 MUI/Next 字体与行高继承，保证测量结果与 iframe 内默认渲染一致
     wrapper.style.cssText =
-      'display:flow-root;width:100%;margin:0;padding:0;box-sizing:border-box;';
+      'all:initial;display:flow-root;width:100%;margin:0;padding:0;font-size:16px;line-height:normal;box-sizing:border-box;';
 
+    parsed.head.querySelectorAll('link[rel="stylesheet"]').forEach(linkNode => {
+      shadow.appendChild(document.importNode(linkNode, true));
+    });
     parsed.head.querySelectorAll('style').forEach(styleNode => {
       const cloned = document.createElement('style');
       // 将 html/body 选择器映射到测量根容器，保持与 iframe 内一致的盒模型与边距
@@ -177,10 +181,18 @@ export default function RawHtmlArticleFrame({
     shadow.appendChild(wrapper);
 
     const updateHeight = () => {
-      const rawH = Math.ceil(
-        Math.max(wrapper.getBoundingClientRect().height, wrapper.scrollHeight),
-      );
-      if (rawH <= 0) return;
+      const wrapRect = wrapper.getBoundingClientRect();
+      let maxChildBottom = wrapRect.top;
+      Array.from(wrapper.children).forEach(child => {
+        const rect = child.getBoundingClientRect();
+        if (rect.bottom > maxChildBottom) maxChildBottom = rect.bottom;
+      });
+      const childSpan = Math.max(0, maxChildBottom - wrapRect.top);
+      // 附带 16px 安全余量以吸收跨上下文亚像素与字体渲染差异，避免末行文字被裁切
+      const rawH =
+        Math.ceil(Math.max(wrapRect.height, wrapper.scrollHeight, childSpan)) +
+        16;
+      if (rawH <= 16) return;
       const isOverLimit = rawH > MAX_FRAME_HEIGHT;
       const clamped = Math.min(MAX_FRAME_HEIGHT, Math.max(minHeight, rawH));
       setMeasurement(prev =>

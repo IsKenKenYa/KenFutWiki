@@ -590,32 +590,30 @@ export default function ContentMetadataEditor({
                         label={t('kenfut.metadata.rawHtmlFullWidth')}
                       />
                     )}
-                    {value.raw_html_hide_header !== false && (
-                      <TextField
-                        select
-                        size='small'
-                        label={t('kenfut.metadata.rawHtmlPadding')}
-                        value={value.raw_html_padding || 'compact'}
-                        onChange={event =>
-                          update(
-                            'raw_html_padding',
-                            event.target
-                              .value as ContentMetadata['raw_html_padding'],
-                          )
-                        }
-                        sx={{ maxWidth: 280 }}
-                      >
-                        <MenuItem value='compact'>
-                          {t('kenfut.metadata.rawHtmlPaddingCompact')}
-                        </MenuItem>
-                        <MenuItem value='none'>
-                          {t('kenfut.metadata.rawHtmlPaddingNone')}
-                        </MenuItem>
-                        <MenuItem value='normal'>
-                          {t('kenfut.metadata.rawHtmlPaddingNormal')}
-                        </MenuItem>
-                      </TextField>
-                    )}
+                    <TextField
+                      select
+                      size='small'
+                      label={t('kenfut.metadata.rawHtmlPadding')}
+                      value={value.raw_html_padding || 'compact'}
+                      onChange={event =>
+                        update(
+                          'raw_html_padding',
+                          event.target
+                            .value as ContentMetadata['raw_html_padding'],
+                        )
+                      }
+                      sx={{ maxWidth: 280 }}
+                    >
+                      <MenuItem value='compact'>
+                        {t('kenfut.metadata.rawHtmlPaddingCompact')}
+                      </MenuItem>
+                      <MenuItem value='none'>
+                        {t('kenfut.metadata.rawHtmlPaddingNone')}
+                      </MenuItem>
+                      <MenuItem value='normal'>
+                        {t('kenfut.metadata.rawHtmlPaddingNormal')}
+                      </MenuItem>
+                    </TextField>
                   </Stack>
                   <Divider />
                 </>

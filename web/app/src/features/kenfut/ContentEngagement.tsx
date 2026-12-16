@@ -19,7 +19,15 @@ import { resolveTarget } from './links';
 import type { ContentCTA, PageTarget, PublishedContent } from './types';
 
 // 页面级"有帮助吗"投票：提交后锁定票向，统计失败时静默降级。
-function PageVote({ nodeId }: { nodeId: string }) {
+function PageVote({
+  nodeId,
+  topMargin = 6,
+  votedTopMargin = 5,
+}: {
+  nodeId: string;
+  topMargin?: number;
+  votedTopMargin?: number;
+}) {
   const t = useTranslations('node');
   const [summary, setSummary] = useState<VoteSummary>();
   const [voted, setVoted] = useState<1 | -1>();
@@ -67,7 +75,7 @@ function PageVote({ nodeId }: { nodeId: string }) {
 
   if (voted) {
     return (
-      <Box sx={{ textAlign: 'center', mt: 5 }}>
+      <Box sx={{ textAlign: 'center', mt: votedTopMargin }}>
         <Typography variant='body2' color='text.secondary'>
           {t('voteThanks')}
         </Typography>
@@ -85,7 +93,7 @@ function PageVote({ nodeId }: { nodeId: string }) {
       spacing={1.5}
       alignItems='center'
       justifyContent='center'
-      sx={{ mt: 6 }}
+      sx={{ mt: topMargin }}
     >
       <Typography variant='body2' color='text.secondary'>
         {t('voteTitle')}
@@ -202,13 +210,30 @@ export default function ContentEngagement({
     else window.location.assign(destination);
   };
 
+  const rawHtmlSpacing =
+    content.content_type === 'raw_html'
+      ? content.raw_html_padding || 'compact'
+      : 'normal';
+  const ctaMt =
+    rawHtmlSpacing === 'none' ? 2 : rawHtmlSpacing === 'compact' ? 3 : 5;
+  const ctaPy =
+    rawHtmlSpacing === 'none' ? 2 : rawHtmlSpacing === 'compact' ? 2.5 : 3;
+  const relatedMt =
+    rawHtmlSpacing === 'none' ? 3 : rawHtmlSpacing === 'compact' ? 4 : 5;
+  const relatedPt =
+    rawHtmlSpacing === 'none' ? 3 : rawHtmlSpacing === 'compact' ? 3 : 4;
+  const voteMt =
+    rawHtmlSpacing === 'none' ? 2 : rawHtmlSpacing === 'compact' ? 3 : 6;
+  const votedMt =
+    rawHtmlSpacing === 'none' ? 2 : rawHtmlSpacing === 'compact' ? 3 : 5;
+
   return (
     <>
       {!!content.ctas?.length && (
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           gap={2}
-          sx={{ mt: 5, py: 3 }}
+          sx={{ mt: ctaMt, py: ctaPy }}
         >
           {content.ctas.slice(0, 2).map(cta => {
             const href = resolveTarget(
@@ -245,7 +270,12 @@ export default function ContentEngagement({
         <Box
           component='section'
           aria-label={t('related')}
-          sx={{ mt: 5, pt: 4, borderTop: '1px solid', borderColor: 'divider' }}
+          sx={{
+            mt: relatedMt,
+            pt: relatedPt,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+          }}
         >
           <Typography variant='h6' sx={{ fontWeight: 600, mb: 3 }}>
             {t('related')}
@@ -271,7 +301,7 @@ export default function ContentEngagement({
           {t('relatedError')}
         </Alert>
       )}
-      <PageVote nodeId={nodeId} />
+      <PageVote nodeId={nodeId} topMargin={voteMt} votedTopMargin={votedMt} />
     </>
   );
 }
