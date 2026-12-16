@@ -41,6 +41,7 @@ export type ContentMetadata = {
   article_style?: ArticleStyle;
   raw_html_hide_header?: boolean;
   raw_html_full_width?: boolean;
+  raw_html_padding?: 'compact' | 'none' | 'normal' | '';
 };
 
 export type ProductPage = {

@@ -45,6 +45,7 @@ type KenFutContentMetadata struct {
 	ArticleStyle      string      `json:"article_style,omitempty"`
 	RawHTMLHideHeader *bool       `json:"raw_html_hide_header,omitempty"`
 	RawHTMLFullWidth  bool        `json:"raw_html_full_width,omitempty"`
+	RawHTMLPadding    string      `json:"raw_html_padding,omitempty"`
 }
 
 func DefaultKenFutContentMetadata(nodeID string) KenFutContentMetadata {

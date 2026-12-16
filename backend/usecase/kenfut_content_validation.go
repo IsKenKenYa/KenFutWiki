@@ -46,6 +46,10 @@ func NormalizeKenFutContentMetadata(m *domain.KenFutContentMetadata) error {
 	if m.ArticleStyle != "" && !domain.IsValidBlogDetailStyle(m.ArticleStyle) {
 		return fmt.Errorf("invalid article_style")
 	}
+	m.RawHTMLPadding = strings.TrimSpace(m.RawHTMLPadding)
+	if m.RawHTMLPadding != "" && m.RawHTMLPadding != "compact" && m.RawHTMLPadding != "none" && m.RawHTMLPadding != "normal" {
+		return fmt.Errorf("invalid raw_html_padding")
+	}
 	m.Tags = uniqueContentStrings(m.Tags)
 	m.RelatedNodeIDs = uniqueContentStrings(m.RelatedNodeIDs)
 	for _, tag := range m.Tags {

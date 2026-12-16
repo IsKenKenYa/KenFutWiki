@@ -54,6 +54,7 @@ export type PublishedContent = {
   article_style?: 'clean' | 'with_toc' | 'hero' | 'magazine' | 'narrow' | '';
   raw_html_hide_header?: boolean;
   raw_html_full_width?: boolean;
+  raw_html_padding?: 'compact' | 'none' | 'normal' | '';
   url: string;
   canonical_url: string;
   pv: number;

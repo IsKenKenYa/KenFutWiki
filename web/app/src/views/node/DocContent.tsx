@@ -76,6 +76,22 @@ const DocContent = ({
     isRawHtml &&
     articleLayout &&
     publishedContent?.raw_html_full_width === true;
+  const rawHtmlPadding = publishedContent?.raw_html_padding || 'compact';
+  // 隐藏外层标题头时，按 raw_html_padding 收紧或消除外层壳子（NodeClientLayout pt:50px / BlogShell py）带来的顶部白边
+  const rawHtmlTopMarginSx = useMemo(() => {
+    if (!isRawHtml || !hideRawHtmlHeader || rawHtmlPadding === 'normal') {
+      return undefined;
+    }
+    if (articleLayout) {
+      return rawHtmlPadding === 'none'
+        ? { mt: { xs: -4, md: -7 } }
+        : { mt: { xs: -2, md: -4.5 } };
+    }
+    if (mobile) {
+      return rawHtmlPadding === 'none' ? { mt: -3 } : { mt: -1.5 };
+    }
+    return rawHtmlPadding === 'none' ? { mt: '-50px' } : { mt: '-34px' };
+  }, [isRawHtml, hideRawHtmlHeader, rawHtmlPadding, articleLayout, mobile]);
   const allowRawHtmlScripts = Boolean(
     (appDetail?.theme_and_style as { allow_raw_html_scripts?: boolean })
       ?.allow_raw_html_scripts,
@@ -342,6 +358,7 @@ const DocContent = ({
         className='editor-container'
         sx={{
           mt: hideRawHtmlHeader ? 0 : 6,
+          ...rawHtmlTopMarginSx,
           ...(isMagazineSplit && {
             maxWidth: 780,
             mx: 'auto',
