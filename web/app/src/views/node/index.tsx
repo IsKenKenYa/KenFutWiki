@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import DocAnchor from './DocAnchor';
 import DocContent from './DocContent';
+import ReadingProgressBar from '@/features/kenfut/ReadingProgressBar';
 import {
   resolveArticleDetailStyle,
   resolveSiteStyle,
@@ -162,6 +163,11 @@ const Doc = ({
         </Box>
       ) : (
         <>
+          {node?.type === 2 && (
+            <ReadingProgressBar
+              scrollContainerId={articleLayout ? 'window' : 'scroll-container'}
+            />
+          )}
           {publicationError && (
             <Alert severity='info'>{publicationError}</Alert>
           )}
