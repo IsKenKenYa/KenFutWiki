@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"github.com/chaitin/panda-wiki/log"
 	"github.com/chaitin/panda-wiki/repo/pg"
 )
+
+var ErrPublicIndexDisabled = errors.New("public index disabled for protected knowledge base")
 
 type SitemapUsecase struct {
 	nodeUsecase *pg.NodeRepository
@@ -23,14 +26,17 @@ func NewSitemapUsecase(nodeUsecase *pg.NodeRepository, appUsecase *pg.KnowledgeB
 }
 
 func (u *SitemapUsecase) GetSitemap(ctx context.Context, kbID string) (string, error) {
-	nodes, err := u.nodeUsecase.PublicContentSitemapRows(ctx, kbID)
-	if err != nil {
-		return "", fmt.Errorf("failed to get node release list: %w", err)
-	}
-
 	kb, err := u.appUsecase.GetKnowledgeBaseByID(ctx, kbID)
 	if err != nil {
 		return "", fmt.Errorf("failed to get knowledge base: %w", err)
+	}
+	if !kb.AccessSettings.AllowAnonymousPublicIndex() {
+		return "", ErrPublicIndexDisabled
+	}
+
+	nodes, err := u.nodeUsecase.PublicContentSitemapRows(ctx, kbID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get node release list: %w", err)
 	}
 
 	baseURL := strings.TrimRight(kb.AccessSettings.GetBaseUrl(), "/")
@@ -135,6 +141,9 @@ func (u *SitemapUsecase) GetRobotsTxt(ctx context.Context, kbID string) (string,
 	if err != nil {
 		return "", fmt.Errorf("failed to get knowledge base: %w", err)
 	}
+	if !kb.AccessSettings.AllowAnonymousPublicIndex() {
+		return "User-agent: *\nDisallow: /\n", nil
+	}
 	return BuildRobotsTxt(kb.AccessSettings.GetBaseUrl()), nil
 }
 
@@ -176,9 +185,9 @@ func BuildLLMsTxt(kbName, kbDesc, baseURL string, items []domain.KenFutContentIt
 			limit = maxEntries
 		}
 		for _, item := range list[:limit] {
-			name := strings.ReplaceAll(strings.TrimSpace(item.Title), "\n", " ")
+			name := escapeMarkdownLinkLabel(item.Title)
 			if name == "" {
-				name = item.ID
+				name = escapeMarkdownLinkLabel(item.ID)
 			}
 			summary := strings.ReplaceAll(strings.TrimSpace(item.Summary), "\n", " ")
 			if summary != "" {
@@ -194,10 +203,22 @@ func BuildLLMsTxt(kbName, kbDesc, baseURL string, items []domain.KenFutContentIt
 	return sb.String()
 }
 
+func escapeMarkdownLinkLabel(raw string) string {
+	s := strings.ReplaceAll(strings.TrimSpace(raw), "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, "[", `\[`)
+	s = strings.ReplaceAll(s, "]", `\]`)
+	return s
+}
+
 func (u *SitemapUsecase) GetLLMsTxt(ctx context.Context, kbID string) (string, error) {
 	kb, err := u.appUsecase.GetKnowledgeBaseByID(ctx, kbID)
 	if err != nil {
 		return "", fmt.Errorf("failed to get knowledge base: %w", err)
+	}
+	if !kb.AccessSettings.AllowAnonymousPublicIndex() {
+		return "", ErrPublicIndexDisabled
 	}
 	nodes, err := u.nodeUsecase.PublicContentSitemapRows(ctx, kbID)
 	if err != nil {

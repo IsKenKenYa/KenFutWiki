@@ -58,6 +58,11 @@ func (s *AccessSettings) GetAuthType() consts.AuthType {
 	return consts.AuthTypeNull
 }
 
+// AllowAnonymousPublicIndex 判断站点是否允许向未登录匿名访客输出公开索引（sitemap / llms.txt / rss.xml）。
+func (s *AccessSettings) AllowAnonymousPublicIndex() bool {
+	return !s.IsForbidden && s.GetAuthType() == consts.AuthTypeNull
+}
+
 func (s *AccessSettings) Scan(value any) error {
 	bytes, ok := value.([]byte)
 	if !ok {

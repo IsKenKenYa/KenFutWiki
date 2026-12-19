@@ -585,7 +585,11 @@ const Catalog = ({
         parentId={opraParentId}
         onCreated={async node => {
           if (node.type === 2) {
-            await onSaveCurrentDoc?.();
+            try {
+              await onSaveCurrentDoc?.();
+            } catch {
+              // 旧文档保存失败不影响已创建文档的目录刷新
+            }
             await onRefresh();
             if (isHistory) {
               navigate(`/doc/editor/history/${node.id}`);

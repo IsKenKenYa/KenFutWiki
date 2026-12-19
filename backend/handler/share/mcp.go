@@ -325,11 +325,9 @@ func sanitizeMCPAuditPayload(toolName string, request mcp.CallToolRequest, resul
 		reqSummary := map[string]any{
 			"name": toolName,
 			"arguments": map[string]any{
-				"filename":       request.GetString("filename", ""),
-				"content_type":   request.GetString("content_type", ""),
-				"content_bytes":  len(request.GetString("content", "")),
-				"has_source_url": strings.TrimSpace(request.GetString("source_url", "")) != "",
-				"redacted":       true,
+				"filename":             request.GetString("filename", ""),
+				"content_base64_bytes": len(request.GetString("content_base64", "")),
+				"redacted":             true,
 			},
 		}
 		reqJSON, _ := json.Marshal(reqSummary)

@@ -87,46 +87,6 @@ const nextConfig: NextConfig = {
             basePath: false as const,
           },
           {
-            source: '/rss.xml',
-            destination: `${process.env.TARGET}/rss.xml`,
-            basePath: false as const,
-          },
-          {
-            source: '/:basePath/rss.xml',
-            destination: `${process.env.TARGET}/rss.xml`,
-            basePath: false as const,
-          },
-          {
-            source: '/sitemap.xml',
-            destination: `${process.env.TARGET}/sitemap.xml`,
-            basePath: false as const,
-          },
-          {
-            source: '/:basePath/sitemap.xml',
-            destination: `${process.env.TARGET}/sitemap.xml`,
-            basePath: false as const,
-          },
-          {
-            source: '/robots.txt',
-            destination: `${process.env.TARGET}/robots.txt`,
-            basePath: false as const,
-          },
-          {
-            source: '/:basePath/robots.txt',
-            destination: `${process.env.TARGET}/robots.txt`,
-            basePath: false as const,
-          },
-          {
-            source: '/llms.txt',
-            destination: `${process.env.TARGET}/llms.txt`,
-            basePath: false as const,
-          },
-          {
-            source: '/:basePath/llms.txt',
-            destination: `${process.env.TARGET}/llms.txt`,
-            basePath: false as const,
-          },
-          {
             source: '/:basePath/cap@0.0.6/:path*',
             destination: 'http://127.0.0.1:3010/cap@0.0.6/:path*',
             basePath: false as const,

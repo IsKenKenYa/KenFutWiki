@@ -50,6 +50,13 @@ type rssFeedItem struct {
 // Feed 输出博客频道（含 both 频道）已发布文章的 RSS 2.0 订阅。
 // 与 sitemap 相同，仅包含当前发布清单中的内容，匿名口径可见。
 func (u *KenFutContentUsecase) Feed(ctx context.Context, kbID, lang string) (string, error) {
+	kb, err := u.kb.GetKnowledgeBaseByID(ctx, kbID)
+	if err != nil {
+		return "", fmt.Errorf("feed knowledge base: %w", err)
+	}
+	if !kb.AccessSettings.AllowAnonymousPublicIndex() {
+		return "", ErrPublicIndexDisabled
+	}
 	list, err := u.List(ctx, domain.KenFutContentListReq{KBID: kbID, Channel: "article", Lang: lang, Page: 1, PageSize: feedItemLimit}, 0)
 	if err != nil {
 		return "", fmt.Errorf("feed list: %w", err)
@@ -57,10 +64,6 @@ func (u *KenFutContentUsecase) Feed(ctx context.Context, kbID, lang string) (str
 	base, err := u.baseURL(ctx, kbID)
 	if err != nil {
 		return "", fmt.Errorf("feed base url: %w", err)
-	}
-	kb, err := u.kb.GetKnowledgeBaseByID(ctx, kbID)
-	if err != nil {
-		return "", fmt.Errorf("feed knowledge base: %w", err)
 	}
 	feedLang := lang
 	if feedLang == "" {

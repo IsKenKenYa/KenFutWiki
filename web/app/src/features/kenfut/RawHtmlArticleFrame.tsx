@@ -182,6 +182,7 @@ export default function RawHtmlArticleFrame({
       );
       shadow.appendChild(cloned);
     });
+    let strippedRemoteMedia = false;
     if (parsed.body) {
       parsed.body
         .querySelectorAll('img, source, video, audio')
@@ -190,6 +191,7 @@ export default function RawHtmlArticleFrame({
             const val = mediaEl.getAttribute(attr);
             if (val && !val.trim().toLowerCase().startsWith('data:')) {
               mediaEl.removeAttribute(attr);
+              strippedRemoteMedia = true;
             }
           }
         });
@@ -212,7 +214,8 @@ export default function RawHtmlArticleFrame({
         Math.ceil(Math.max(wrapRect.height, wrapper.scrollHeight, childSpan)) +
         16;
       if (rawH <= 16) return;
-      const isOverLimit = rawH > MAX_FRAME_HEIGHT;
+      // 离屏副本移除远程媒体资源后无法得知图片/视频固有高度，保留 iframe 滚动避免内容被截断
+      const isOverLimit = rawH > MAX_FRAME_HEIGHT || strippedRemoteMedia;
       const clamped = Math.min(MAX_FRAME_HEIGHT, Math.max(minHeight, rawH));
       setMeasurement(prev =>
         prev &&

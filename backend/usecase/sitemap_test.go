@@ -30,7 +30,7 @@ func TestBuildLLMsTxt(t *testing.T) {
 		},
 		{
 			ID:           "d1",
-			Title:        "快速部署",
+			Title:        "快速部署 [v2]",
 			CanonicalURL: "https://docs.example.test/node/d1",
 			KenFutContentMetadata: domain.KenFutContentMetadata{
 				Channel: "docs",
@@ -43,7 +43,26 @@ func TestBuildLLMsTxt(t *testing.T) {
 	if !strings.Contains(body, "- [发布公告](https://docs.example.test/blog/release-v002): v0.0.2 正式发布") {
 		t.Fatalf("missing article entry:\n%s", body)
 	}
-	if !strings.Contains(body, "- [快速部署](https://docs.example.test/node/d1)") {
-		t.Fatalf("missing doc entry:\n%s", body)
+	if !strings.Contains(body, `- [快速部署 \[v2\]](https://docs.example.test/node/d1)`) {
+		t.Fatalf("missing escaped doc entry:\n%s", body)
+	}
+}
+
+func TestAllowAnonymousPublicIndex(t *testing.T) {
+	open := domain.AccessSettings{}
+	if !open.AllowAnonymousPublicIndex() {
+		t.Fatal("open site should allow public index")
+	}
+	forbidden := domain.AccessSettings{IsForbidden: true}
+	if forbidden.AllowAnonymousPublicIndex() {
+		t.Fatal("forbidden site must not allow public index")
+	}
+	simple := domain.AccessSettings{SimpleAuth: domain.SimpleAuth{Enabled: true, Password: "secret"}}
+	if simple.AllowAnonymousPublicIndex() {
+		t.Fatal("password-protected site must not allow public index")
+	}
+	enterprise := domain.AccessSettings{EnterpriseAuth: domain.EnterpriseAuth{Enabled: true}}
+	if enterprise.AllowAnonymousPublicIndex() {
+		t.Fatal("enterprise-protected site must not allow public index")
 	}
 }

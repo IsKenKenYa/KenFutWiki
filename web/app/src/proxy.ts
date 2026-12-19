@@ -216,7 +216,13 @@ export async function proxy(request: NextRequest) {
 
   let response: NextResponse;
 
-  if (appPathname.startsWith('/share/')) {
+  const isPublicIndexPath =
+    appPathname === '/sitemap.xml' ||
+    appPathname === '/robots.txt' ||
+    appPathname === '/llms.txt' ||
+    appPathname === '/rss.xml';
+
+  if (appPathname.startsWith('/share/') || isPublicIndexPath) {
     response = await proxyShare(request, appPathname);
   } else {
     response = await homeProxy(request, headers, sessionId, appPathname);
@@ -264,5 +270,13 @@ export const config = {
     '/en/:path*',
     '/:basePath/en',
     '/:basePath/en/:path*',
+    '/sitemap.xml',
+    '/:basePath/sitemap.xml',
+    '/robots.txt',
+    '/:basePath/robots.txt',
+    '/llms.txt',
+    '/:basePath/llms.txt',
+    '/rss.xml',
+    '/:basePath/rss.xml',
   ],
 };

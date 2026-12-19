@@ -1,6 +1,7 @@
 package share
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -41,6 +42,9 @@ func (h *ShareSitemapHandler) GetSitemap(c echo.Context) error {
 
 	xml, err := h.sitemapUsecase.GetSitemap(c.Request().Context(), kbID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrPublicIndexDisabled) {
+			return c.NoContent(http.StatusForbidden)
+		}
 		return h.NewResponseWithError(c, "failed to generate sitemap", err)
 	}
 
@@ -66,6 +70,9 @@ func (h *ShareSitemapHandler) GetLLMsTxt(c echo.Context) error {
 	}
 	body, err := h.sitemapUsecase.GetLLMsTxt(c.Request().Context(), kbID)
 	if err != nil {
+		if errors.Is(err, usecase.ErrPublicIndexDisabled) {
+			return c.NoContent(http.StatusForbidden)
+		}
 		return h.NewResponseWithError(c, "failed to generate llms.txt", err)
 	}
 	return c.Blob(http.StatusOK, "text/markdown; charset=utf-8", []byte(body))

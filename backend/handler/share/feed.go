@@ -1,6 +1,7 @@
 package share
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -35,6 +36,9 @@ func (h *ShareFeedHandler) GetRSS(c echo.Context) error {
 	}
 	feed, err := h.contentUsecase.Feed(c.Request().Context(), kbID, c.QueryParam("lang"))
 	if err != nil {
+		if errors.Is(err, usecase.ErrPublicIndexDisabled) {
+			return c.NoContent(http.StatusForbidden)
+		}
 		return h.NewResponseWithError(c, "failed to generate feed", err)
 	}
 	return c.Blob(http.StatusOK, echo.MIMEApplicationXMLCharsetUTF8, []byte(feed))

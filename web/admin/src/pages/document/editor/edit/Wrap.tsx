@@ -636,8 +636,13 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
   useEffect(() => {
     return () => {
-      debouncedUpdateTitle.cancel();
-      debouncedUpdateSummary.cancel();
+      if (autoSaveRef.current) {
+        debouncedUpdateTitle.flush();
+        debouncedUpdateSummary.flush();
+      } else {
+        debouncedUpdateTitle.cancel();
+        debouncedUpdateSummary.cancel();
+      }
     };
   }, [debouncedUpdateTitle, debouncedUpdateSummary, defaultDetail.id]);
 
