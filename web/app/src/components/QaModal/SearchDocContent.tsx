@@ -126,7 +126,7 @@ export default function SearchDocContent({
           onChange={event => {
             const channel = event.target.value as typeof scope;
             setScope(channel);
-            if (result && input.trim()) {
+            if ((result || loading) && input.trim()) {
               void search(1, input, channel, pageSize);
             }
           }}
@@ -144,7 +144,9 @@ export default function SearchDocContent({
           onChange={event => {
             const nextSize = Number(event.target.value) as PageSize;
             setPageSize(nextSize);
-            if (result && input.trim()) void search(1, input, scope, nextSize);
+            if ((result || loading) && input.trim()) {
+              void search(1, input, scope, nextSize);
+            }
           }}
           sx={{ width: 140 }}
         >

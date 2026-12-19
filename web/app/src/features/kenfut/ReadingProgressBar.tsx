@@ -51,9 +51,19 @@ export default function ReadingProgressBar({
     scrollTarget.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate, { passive: true });
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(scheduleUpdate);
+      resizeObserver.observe(element || document.body);
+      if (element?.firstElementChild) {
+        resizeObserver.observe(element.firstElementChild);
+      }
+    }
+
     return () => {
       scrollTarget.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
+      resizeObserver?.disconnect();
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
       }

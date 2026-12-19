@@ -36,7 +36,13 @@ interface MarkDown2Props {
 /**
  * 创建 MarkdownIt 实例
  */
-const createMarkdownIt = (): MarkdownIt => {
+const createMarkdownIt = (copyLabel: string): MarkdownIt => {
+  const escapedCopyLabel = copyLabel
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  const copyButtonHtml = `<button type="button" class="markdown-code-copy-btn" data-copy-state="idle" aria-label="${escapedCopyLabel}">${escapedCopyLabel}</button>`;
   const md = new MarkdownIt({
     html: true,
     breaks: true,
@@ -46,12 +52,12 @@ const createMarkdownIt = (): MarkdownIt => {
       if (lang && hljs.getLanguage(lang)) {
         try {
           const highlighted = hljs.highlight(str, { language: lang });
-          return `<pre class="hljs" style="cursor: pointer;"><code class="language-${lang}">${highlighted.value}</code></pre>`;
+          return `<pre class="hljs" style="cursor: pointer;">${copyButtonHtml}<code class="language-${lang}">${highlighted.value}</code></pre>`;
         } catch {
           // 处理高亮失败的情况
         }
       }
-      return `<pre class="hljs" style="cursor: pointer;"><code>${md.utils.escapeHtml(
+      return `<pre class="hljs" style="cursor: pointer;">${copyButtonHtml}<code>${md.utils.escapeHtml(
         str,
       )}</code></pre>`;
     },
@@ -77,6 +83,9 @@ const MarkDown2: React.FC<MarkDown2Props> = ({
   const theme = useTheme();
   const themeMode = theme.palette.mode;
   const t = useTranslations('markdown');
+  const tCommon = useTranslations('common');
+  const copyLabel = tCommon('copy');
+  const copiedLabel = tCommon('copied');
 
   // 状态管理
   const [showThink, setShowThink] = useState(false);
@@ -394,10 +403,8 @@ const MarkDown2: React.FC<MarkDown2Props> = ({
   // ==================== Effects ====================
   // 初始化 MarkdownIt
   useEffect(() => {
-    if (!mdRef.current) {
-      mdRef.current = createMarkdownIt();
-    }
-  }, []);
+    mdRef.current = createMarkdownIt(copyLabel);
+  }, [copyLabel]);
 
   // 主要的内容渲染 Effect
   useEffect(() => {
@@ -432,6 +439,8 @@ const MarkDown2: React.FC<MarkDown2Props> = ({
     const container = containerRef.current;
     if (!container) return;
 
+    const copyTimers = new Map<HTMLElement, number>();
+
     const handleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const unsafeLink = target.closest('a[href]');
@@ -459,13 +468,30 @@ const MarkDown2: React.FC<MarkDown2Props> = ({
         return;
       }
 
-      // 检查是否点击了代码块
+      // 检查是否点击了代码块或复制按钮
       const preElement = target.closest('pre.hljs');
       if (preElement) {
         const codeElement = preElement.querySelector('code');
         if (codeElement) {
           const code = codeElement.textContent || '';
           copyText(code.replace(/\n$/, ''));
+          const copyBtn = preElement.querySelector<HTMLButtonElement>(
+            '.markdown-code-copy-btn',
+          );
+          if (copyBtn) {
+            const prevTimer = copyTimers.get(copyBtn);
+            if (prevTimer !== undefined) {
+              window.clearTimeout(prevTimer);
+            }
+            copyBtn.dataset.copyState = 'copied';
+            copyBtn.textContent = copiedLabel;
+            const timer = window.setTimeout(() => {
+              copyBtn.dataset.copyState = 'idle';
+              copyBtn.textContent = copyLabel;
+              copyTimers.delete(copyBtn);
+            }, 2000);
+            copyTimers.set(copyBtn, timer);
+          }
         }
         return;
       }
@@ -480,10 +506,12 @@ const MarkDown2: React.FC<MarkDown2Props> = ({
     container.addEventListener('click', handleClick);
 
     return () => {
+      copyTimers.forEach(timer => window.clearTimeout(timer));
+      copyTimers.clear();
       clearImageBlobCache(imageBlobCacheRef.current);
       container.removeEventListener('click', handleClick);
     };
-  }, []);
+  }, [copyLabel, copiedLabel]);
 
   // ==================== 组件样式 ====================
   const componentStyles = {
@@ -499,6 +527,35 @@ const MarkDown2: React.FC<MarkDown2Props> = ({
       WebkitLineClamp: 3,
       overflow: 'hidden',
       textOverflow: 'ellipsis',
+    },
+
+    // 代码块复制按钮样式
+    'pre.hljs': {
+      position: 'relative',
+      paddingTop: '34px',
+    },
+    '.markdown-code-copy-btn': {
+      position: 'absolute',
+      top: '8px',
+      right: '8px',
+      height: '24px',
+      padding: '0 8px',
+      borderRadius: '4px',
+      border: '1px solid rgba(255, 255, 255, 0.2)',
+      backgroundColor: 'rgba(15, 23, 42, 0.72)',
+      color: '#e2e8f0',
+      fontSize: '12px',
+      lineHeight: '22px',
+      cursor: 'pointer',
+      transition:
+        'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
+      '&:hover': {
+        backgroundColor: 'rgba(30, 41, 59, 0.92)',
+      },
+      '&[data-copy-state="copied"]': {
+        borderColor: 'rgba(34, 197, 94, 0.6)',
+        color: '#86efac',
+      },
     },
 
     // 图片和 Mermaid 样式

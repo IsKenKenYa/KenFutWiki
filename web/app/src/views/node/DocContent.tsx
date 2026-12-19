@@ -371,6 +371,12 @@ const DocContent = ({
             mx: 'auto',
           }),
           '.tiptap.ProseMirror': {
+            ...(kbDetail?.settings?.copy_setting ===
+              ConstsCopySetting.CopySettingDisabled && {
+              '.codeblock-wrapper .codeblock-toolbar > :last-child': {
+                display: 'none',
+              },
+            }),
             ...(articleLayout &&
               blogDetailStyle === 'narrow' && {
                 fontSize: '17px',
