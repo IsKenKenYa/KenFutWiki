@@ -5,22 +5,27 @@ import { ChunkResultItem } from '@/assets/type';
 import Feedback from '@/components/feedback';
 import { IconCopy } from '@/components/icons';
 import MarkDown2 from '@/components/markdown2';
-import { useBasePath, useSmartScroll } from '@/hooks';
+import { useBasePath, useLocaleBasePath, useSmartScroll } from '@/hooks';
 import { getClientLocaleParam } from '@/features/kenfut/api';
 import { useStore } from '@/provider';
 import { postShareV1ChatFeedback } from '@/request/ShareChat';
 import { getShareV1ConversationDetail } from '@/request/ShareConversation';
 import { postShareV1CommonFileUpload } from '@/request/ShareFile';
-import { copyText } from '@/utils';
 import SSEClient, { SSEHttpError } from '@/utils/fetch';
 import { Image as ImagePreview, message } from '@ctzhian/ui';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CloseIcon from '@mui/icons-material/Close';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import {
   Box,
   Button,
   IconButton,
   Stack,
+  Theme,
+  Tooltip,
   Typography,
   alpha,
   useTheme,
@@ -50,7 +55,6 @@ import {
   StyledChunkAccordion,
   StyledChunkAccordionDetails,
   StyledChunkAccordionSummary,
-  StyledChunkItem,
   StyledConversationContainer,
   StyledConversationItem,
   StyledFuzzySuggestionItem,
@@ -126,6 +130,238 @@ const LoadingContent = ({
   );
 };
 
+const COPY_FEEDBACK_DURATION_MS = 2000;
+
+type CitationChunk = ChunkResultItem & {
+  node_path_names?: string[];
+};
+
+const writeClipboardText = async (text: string): Promise<boolean> => {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // 安全上下文下 Clipboard API 不可用时继续尝试 execCommand 通道
+    }
+  }
+  const textArea = document.createElement('textarea');
+  textArea.value = text;
+  textArea.style.position = 'fixed';
+  textArea.style.opacity = '0';
+  textArea.style.left = '-9999px';
+  textArea.style.top = '-9999px';
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textArea);
+  }
+};
+
+const CopyAnswerButton = ({ text }: { text: string }) => {
+  const t = useTranslations('qa');
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    if (!text) return;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    const ok = await writeClipboardText(text);
+    setStatus(ok ? 'copied' : 'failed');
+    if (ok) {
+      message.success(t('copySuccess'));
+    } else {
+      message.error(t('copyFailed'));
+    }
+    timerRef.current = setTimeout(() => {
+      setStatus('idle');
+    }, COPY_FEEDBACK_DURATION_MS);
+  };
+
+  const tooltipTitle =
+    status === 'copied'
+      ? t('copySuccess')
+      : status === 'failed'
+        ? t('copyFailed')
+        : t('copyAnswer');
+
+  return (
+    <Tooltip title={tooltipTitle} arrow>
+      <span>
+        <IconButton
+          size='small'
+          disabled={!text}
+          aria-label={tooltipTitle}
+          onClick={() => {
+            void handleCopy();
+          }}
+          sx={theme => ({
+            px: 0.75,
+            py: 0.25,
+            gap: 0.5,
+            borderRadius: 1,
+            fontSize: 12,
+            lineHeight: 1,
+            color:
+              status === 'copied'
+                ? theme.palette.success.main
+                : status === 'failed'
+                  ? theme.palette.error.main
+                  : 'inherit',
+            '&:hover': {
+              color:
+                status === 'copied'
+                  ? theme.palette.success.main
+                  : status === 'failed'
+                    ? theme.palette.error.main
+                    : theme.palette.primary.main,
+              backgroundColor: alpha(theme.palette.text.primary, 0.06),
+            },
+          })}
+        >
+          {status === 'copied' ? (
+            <CheckRoundedIcon sx={{ fontSize: 15 }} />
+          ) : status === 'failed' ? (
+            <ErrorOutlineRoundedIcon sx={{ fontSize: 15 }} />
+          ) : (
+            <IconCopy sx={{ fontSize: 14 }} />
+          )}
+          {status !== 'idle' && (
+            <Typography
+              component='span'
+              sx={{ fontSize: 12, lineHeight: 1, color: 'inherit' }}
+            >
+              {status === 'copied' ? t('copySuccess') : t('copyFailed')}
+            </Typography>
+          )}
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+};
+
+const CitationSourceItem = ({
+  chunk,
+  linkBasePath,
+}: {
+  chunk: CitationChunk;
+  linkBasePath: string;
+}) => {
+  const t = useTranslations('qa');
+  const nodeId = chunk.node_id?.trim();
+  const href = nodeId
+    ? `${linkBasePath}/node/${encodeURIComponent(nodeId)}`
+    : '';
+  const title = chunk.name?.trim() || nodeId || t('untitledSource');
+  const pathLabel = chunk.node_path_names?.filter(Boolean).join(' / ');
+  const tooltip = pathLabel ? `${pathLabel} / ${title}` : title;
+
+  const content = (
+    <>
+      <DescriptionOutlinedIcon
+        sx={{ fontSize: 14, flexShrink: 0, opacity: 0.7 }}
+      />
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography
+          variant='body2'
+          noWrap
+          sx={{ fontSize: 12, lineHeight: '18px', color: 'inherit' }}
+        >
+          {title}
+        </Typography>
+        {pathLabel && (
+          <Typography
+            variant='caption'
+            noWrap
+            sx={theme => ({
+              display: 'block',
+              fontSize: 11,
+              lineHeight: '15px',
+              color: alpha(theme.palette.text.primary, 0.45),
+            })}
+          >
+            {pathLabel}
+          </Typography>
+        )}
+      </Box>
+      {href && (
+        <OpenInNewRoundedIcon
+          className='citation-open-icon'
+          sx={{ fontSize: 12, flexShrink: 0, opacity: 0.55 }}
+        />
+      )}
+    </>
+  );
+
+  const sharedSx = (theme: Theme) => ({
+    display: 'flex',
+    alignItems: 'center',
+    gap: 0.75,
+    maxWidth: '100%',
+    px: 1.25,
+    py: 0.625,
+    borderRadius: 1.5,
+    border: '1px solid',
+    borderColor: alpha(theme.palette.divider, 0.9),
+    backgroundColor: alpha(
+      theme.palette.text.primary,
+      theme.palette.mode === 'dark' ? 0.04 : 0.02,
+    ),
+    color: alpha(theme.palette.text.primary, href ? 0.78 : 0.5),
+    textDecoration: 'none',
+    cursor: href ? 'pointer' : 'default',
+    transition:
+      'border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease',
+    ...(href && {
+      '&:hover': {
+        borderColor: theme.palette.primary.main,
+        color: theme.palette.primary.main,
+        backgroundColor: alpha(theme.palette.primary.main, 0.06),
+        '.citation-open-icon': {
+          opacity: 1,
+        },
+      },
+      '&:focus-visible': {
+        outline: `2px solid ${theme.palette.primary.main}`,
+        outlineOffset: 2,
+      },
+    }),
+  });
+
+  if (!href) {
+    return (
+      <Box title={tooltip} sx={sharedSx}>
+        {content}
+      </Box>
+    );
+  }
+
+  return (
+    <Box
+      component='a'
+      href={href}
+      target='_blank'
+      rel='noopener noreferrer'
+      aria-label={`${title} - ${t('openSource')}`}
+      title={tooltip}
+      sx={sharedSx}
+    >
+      {content}
+    </Box>
+  );
+};
+
 const AiQaContent: React.FC<{
   hotSearch: string[];
   placeholder: string;
@@ -164,6 +400,7 @@ const AiQaContent: React.FC<{
 
   const searchParams = useSearchParams();
   const basePath = useBasePath();
+  const linkBasePath = useLocaleBasePath();
 
   // 使用智能滚动 hook（内置 ResizeObserver 自动监听内容高度变化，自动滚动）
   const { setShouldAutoScroll } = useSmartScroll({
@@ -910,31 +1147,20 @@ const AiQaContent: React.FC<{
                           color: alpha(theme.palette.text.primary, 0.5),
                         })}
                       >
-                        共找到 {item.chunk_result.length} 个结果
+                        {t('citationCount', {
+                          count: item.chunk_result.length,
+                        })}
                       </Typography>
                     </StyledChunkAccordionSummary>
 
                     <StyledChunkAccordionDetails>
-                      <Stack gap={1} alignItems='flex-start'>
+                      <Stack gap={0.75} alignItems='flex-start'>
                         {item.chunk_result.map((chunk, chunkIndex) => (
-                          <StyledChunkItem key={chunkIndex}>
-                            <Typography
-                              variant='body2'
-                              className='hover-primary'
-                              sx={theme => ({
-                                fontSize: 12,
-                                color: alpha(theme.palette.text.primary, 0.5),
-                              })}
-                              onClick={() => {
-                                window.open(
-                                  `${basePath}/node/${chunk.node_id}`,
-                                  '_blank',
-                                );
-                              }}
-                            >
-                              {chunk.name}
-                            </Typography>
-                          </StyledChunkItem>
+                          <CitationSourceItem
+                            key={chunk.node_id || chunkIndex}
+                            chunk={chunk}
+                            linkBasePath={linkBasePath}
+                          />
                         ))}
                       </Stack>
                     </StyledChunkAccordionDetails>
@@ -1015,12 +1241,7 @@ const AiQaContent: React.FC<{
                         })}
                       </span>
 
-                      <IconCopy
-                        sx={{ cursor: 'pointer' }}
-                        onClick={() => {
-                          copyText(item.a);
-                        }}
-                      />
+                      <CopyAnswerButton text={item.a} />
 
                       {isFeedbackEnabled && item.source === 'chat' && (
                         <>

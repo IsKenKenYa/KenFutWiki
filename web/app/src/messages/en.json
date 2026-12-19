@@ -153,7 +153,13 @@
     "uploadImageOnly": "Only image files are supported",
     "imageTooLarge": "Images must be smaller than 10MB",
     "imagePickFailed": "Failed to select the image",
-    "imageUploadFailed": "Failed to upload the image"
+    "imageUploadFailed": "Failed to upload the image",
+    "citationCount": "Found {count} sources",
+    "untitledSource": "Untitled document",
+    "openSource": "Open source document in a new tab",
+    "copyAnswer": "Copy answer",
+    "copySuccess": "Copied",
+    "copyFailed": "Copy failed, please copy manually"
   },
   "node": {
     "toc": "Table of contents",

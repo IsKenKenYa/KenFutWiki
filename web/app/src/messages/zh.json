@@ -153,7 +153,13 @@
     "uploadImageOnly": "只支持上传图片文件",
     "imageTooLarge": "图片大小不能超过 10MB",
     "imagePickFailed": "图片选择失败",
-    "imageUploadFailed": "图片上传失败"
+    "imageUploadFailed": "图片上传失败",
+    "citationCount": "共找到 {count} 个来源",
+    "untitledSource": "未命名文档",
+    "openSource": "在新标签页打开来源文档",
+    "copyAnswer": "复制回答",
+    "copySuccess": "已复制",
+    "copyFailed": "复制失败，请手动复制"
   },
   "node": {
     "toc": "目录",
