@@ -1110,7 +1110,12 @@
     "sourceCode": "AGPLv3 · Source code"
   },
   "header": {
-    "visitSite": "Visit wiki site"
+    "visitSite": "Visit wiki site",
+    "newPasswordPlaceholder": "Enter at least 8 characters",
+    "confirmPassword": "Confirm new password",
+    "confirmPasswordPlaceholder": "Re-enter the new password",
+    "confirmPasswordRequired": "Please re-enter the new password",
+    "passwordMismatch": "Passwords do not match"
   },
   "login": {
     "title": "KenFutWiki Admin",

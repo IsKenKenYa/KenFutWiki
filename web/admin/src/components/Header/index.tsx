@@ -12,6 +12,7 @@ import Bread from './Bread';
 import { IconDengchu } from '@panda-wiki/icons';
 import { SIDEBAR_OFFSET } from '@/constant/layout';
 import LocaleSwitch from './LocaleSwitch';
+import UserMenu from './UserMenu';
 
 const Header = () => {
   const { t } = useTranslation();
@@ -85,6 +86,7 @@ const Header = () => {
         </Button>
         <System />
         <LocaleSwitch />
+        <UserMenu />
         <Tooltip arrow title={t('layout.logout')}>
           <IconButton
             size='small'

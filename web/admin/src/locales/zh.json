@@ -1110,7 +1110,12 @@
     "sourceCode": "AGPLv3 · 对应源码"
   },
   "header": {
-    "visitSite": "访问 Wiki 网站"
+    "visitSite": "访问 Wiki 网站",
+    "newPasswordPlaceholder": "请输入至少 8 位新密码",
+    "confirmPassword": "确认新密码",
+    "confirmPasswordPlaceholder": "再次输入新密码",
+    "confirmPasswordRequired": "请再次输入新密码",
+    "passwordMismatch": "两次输入的密码不一致"
   },
   "login": {
     "title": "KenFutWiki 管理后台",

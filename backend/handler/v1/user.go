@@ -44,7 +44,7 @@ func NewUserHandler(e *echo.Echo, baseHandler *handler.BaseHandler, logger *log.
 	group.GET("", h.GetUserInfo, h.auth.Authorize)
 	group.GET("/list", h.ListUsers, h.auth.Authorize)
 	group.POST("/create", h.CreateUser, h.auth.Authorize, h.auth.ValidateUserRole(consts.UserRoleAdmin))
-	group.PUT("/reset_password", h.ResetPassword, h.auth.Authorize, h.auth.ValidateUserRole(consts.UserRoleAdmin))
+	group.PUT("/reset_password", h.ResetPassword, h.auth.Authorize)
 	group.DELETE("/delete", h.DeleteUser, h.auth.Authorize, h.auth.ValidateUserRole(consts.UserRoleAdmin))
 
 	return h
@@ -181,6 +181,26 @@ func (h *UserHandler) ListUsers(c echo.Context) error {
 	return h.NewResponseWithData(c, users)
 }
 
+// validateResetPasswordActor 检查当前操作人是否具备修改目标用户密码的权限。
+// 返回 needTarget=true 表示需要继续加载目标用户以确认对方角色。
+func validateResetPasswordActor(actor *domain.User, targetID string) (needTarget bool, errMsg string) {
+	if actor.Account == "admin" {
+		// admin 改不了自己的密码
+		if actor.ID == targetID {
+			return false, "请修改安装目录下 .env 文件中的 ADMIN_PASSWORD，并重启 panda-wiki-api 容器使更改生效。"
+		}
+		return false, ""
+	}
+	if actor.Role != consts.UserRoleAdmin {
+		// 普通管理员仅可修改自己的密码
+		if actor.ID != targetID {
+			return false, "无权限修改其他用户密码"
+		}
+		return false, ""
+	}
+	return true, ""
+}
+
 // ResetPassword
 //
 //	@Summary		ResetPassword
@@ -216,12 +236,12 @@ func (h *UserHandler) ResetPassword(c echo.Context) error {
 		return h.NewResponseWithError(c, "failed to get user", err)
 	}
 
-	if user.Account == "admin" {
-		// admin 改不了自己的密码
-		if authInfo.UserId == req.ID {
-			return h.NewResponseWithError(c, "请修改安装目录下 .env 文件中的 ADMIN_PASSWORD，并重启 panda-wiki-api 容器使更改生效。", nil)
-		}
-	} else {
+	needTarget, permErr := validateResetPasswordActor(user, req.ID)
+	if permErr != "" {
+		return h.NewResponseWithError(c, permErr, nil)
+	}
+
+	if needTarget {
 		targetUser, err := h.usecase.GetUser(ctx, req.ID)
 		if err != nil {
 			return h.NewResponseWithError(c, "failed to get target user", err)
