@@ -29,18 +29,18 @@ interface NavPermissionModalProps {
 }
 
 type FormValues = {
-  answerable: ConstsNodeAccessPerm;
-  visitable: ConstsNodeAccessPerm;
-  visible: ConstsNodeAccessPerm;
+  answerable: ConstsNodeAccessPerm | '';
+  visitable: ConstsNodeAccessPerm | '';
+  visible: ConstsNodeAccessPerm | '';
   answerable_groups: GithubComChaitinPandaWikiProApiAuthV1AuthGroupListItem[];
   visitable_groups: GithubComChaitinPandaWikiProApiAuthV1AuthGroupListItem[];
   visible_groups: GithubComChaitinPandaWikiProApiAuthV1AuthGroupListItem[];
 };
 
 const DEFAULT_VALUES: FormValues = {
-  answerable: ConstsNodeAccessPerm.NodeAccessPermOpen,
-  visitable: ConstsNodeAccessPerm.NodeAccessPermOpen,
-  visible: ConstsNodeAccessPerm.NodeAccessPermOpen,
+  answerable: '',
+  visitable: '',
+  visible: '',
   answerable_groups: [],
   visitable_groups: [],
   visible_groups: [],
@@ -57,6 +57,7 @@ const NavPermissionModal = ({
   const { license } = useAppSelector(state => state.config);
   const [loading, setLoading] = useState(false);
   const [groupsLoading, setGroupsLoading] = useState(false);
+  const [groupsLoadError, setGroupsLoadError] = useState(false);
   const [userGroups, setUserGroups] = useState<
     GithubComChaitinPandaWikiProApiAuthV1AuthGroupListItem[]
   >([]);
@@ -102,12 +103,14 @@ const NavPermissionModal = ({
   useEffect(() => {
     if (!open) {
       reset(DEFAULT_VALUES);
+      setGroupsLoadError(false);
       return;
     }
     if (!kb_id || !isBusiness) return;
 
     let cancelled = false;
     setGroupsLoading(true);
+    setGroupsLoadError(false);
     getApiProV1AuthGroupList({
       kb_id,
       page: 1,
@@ -122,6 +125,7 @@ const NavPermissionModal = ({
         // httpClient 拦截器已统一弹出错误提示
         if (!cancelled) {
           setUserGroups([]);
+          setGroupsLoadError(true);
         }
       })
       .finally(() => {
@@ -135,8 +139,17 @@ const NavPermissionModal = ({
     };
   }, [open, kb_id, isBusiness, reset]);
 
+  const hasPartialSelection =
+    watchAnswerable === ConstsNodeAccessPerm.NodeAccessPermPartial ||
+    watchVisitable === ConstsNodeAccessPerm.NodeAccessPermPartial ||
+    watchVisible === ConstsNodeAccessPerm.NodeAccessPermPartial;
+
+  const canSubmit =
+    Boolean(watchAnswerable && watchVisitable && watchVisible) &&
+    !(hasPartialSelection && (groupsLoading || groupsLoadError));
+
   const toGroupIDs = (
-    perm: ConstsNodeAccessPerm,
+    perm: ConstsNodeAccessPerm | '',
     items: GithubComChaitinPandaWikiProApiAuthV1AuthGroupListItem[],
   ) =>
     perm === ConstsNodeAccessPerm.NodeAccessPermPartial
@@ -146,7 +159,16 @@ const NavPermissionModal = ({
       : [];
 
   const onSubmit = handleSubmit(async values => {
-    if (!nav?.id || !kb_id) return;
+    if (
+      !nav?.id ||
+      !kb_id ||
+      !values.answerable ||
+      !values.visitable ||
+      !values.visible ||
+      (hasPartialSelection && (groupsLoading || groupsLoadError))
+    ) {
+      return;
+    }
     setLoading(true);
     try {
       const res = await putApiV1NavPermission({
@@ -184,7 +206,7 @@ const NavPermissionModal = ({
       | 'answerable_groups'
       | 'visitable_groups'
       | 'visible_groups',
-    currentPerm: ConstsNodeAccessPerm,
+    currentPerm: ConstsNodeAccessPerm | '',
     labelKey: string,
     placeholderKey: string,
   ) => (
@@ -245,7 +267,7 @@ const NavPermissionModal = ({
       width={680}
       onCancel={onClose}
       onOk={onSubmit}
-      okButtonProps={{ loading }}
+      okButtonProps={{ loading, disabled: !canSubmit }}
     >
       <Box sx={{ fontSize: 14, color: 'text.secondary', mb: 2 }}>
         {t('nav.batchPermissionsDesc', {
