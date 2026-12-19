@@ -3,9 +3,12 @@ import { useStore } from '@/provider';
 import { isAllowedVideoIframeSrc } from '@/features/kenfut/videoEmbed';
 import { addOpacityToColor, copyText } from '@/utils';
 import { getImagePath } from '@/utils/getImagePath';
+import CheckIcon from '@mui/icons-material/Check';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { Box, Dialog, IconButton, useTheme } from '@mui/material';
 import 'katex/dist/katex.min.css';
-import React, { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import React, { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { anOldHope } from 'react-syntax-highlighter/dist/esm/styles/hljs';
@@ -17,6 +20,154 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import MermaidDiagram from './mermaid';
 import { IconXiajiantou } from '@panda-wiki/icons';
+
+const CODE_LANG_PATTERN = /language-(\w+)/;
+const COPY_RESET_DELAY_MS = 2000;
+
+// 递归提取代码块纯文本，跳过高亮标签与行号节点
+const extractCodeText = (node: React.ReactNode): string => {
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractCodeText).join('');
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return extractCodeText(node.props.children);
+  }
+  return '';
+};
+
+const isMermaidCodeBlock = (children: React.ReactNode): boolean => {
+  return React.Children.toArray(children).some(child => {
+    if (!React.isValidElement<{ className?: string }>(child)) {
+      return false;
+    }
+    const match = CODE_LANG_PATTERN.exec(child.props.className || '');
+    return match?.[1] === 'mermaid';
+  });
+};
+
+interface CodeBlockProps {
+  code: string;
+  isDark: boolean;
+  preProps: React.HTMLAttributes<HTMLPreElement>;
+}
+
+const CodeBlock = ({ code, isDark, preProps }: CodeBlockProps) => {
+  const theme = useTheme();
+  const tCommon = useTranslations('common');
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    copyText(code, () => {
+      setCopied(true);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+      timerRef.current = setTimeout(() => {
+        setCopied(false);
+        timerRef.current = null;
+      }, COPY_RESET_DELAY_MS);
+    });
+  };
+
+  const label = copied ? tCommon('copied') : tCommon('copy');
+  const activeColor = isDark
+    ? theme.palette.success.light
+    : theme.palette.success.main;
+
+  return (
+    <Box
+      className='md-code-block'
+      sx={{
+        position: 'relative',
+        '&:hover .md-code-copy-btn, &:focus-within .md-code-copy-btn': {
+          opacity: 1,
+        },
+      }}
+    >
+      <Box
+        component='button'
+        type='button'
+        className='md-code-copy-btn'
+        aria-label={label}
+        onClick={handleCopy}
+        sx={{
+          position: 'absolute',
+          top: 8,
+          right: 8,
+          zIndex: 2,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '4px',
+          px: 1,
+          py: 0.5,
+          fontSize: '12px',
+          lineHeight: 1.2,
+          fontFamily: 'inherit',
+          borderRadius: '6px',
+          border: '1px solid',
+          cursor: 'pointer',
+          userSelect: 'none',
+          opacity: copied ? 1 : 0.6,
+          backdropFilter: 'blur(4px)',
+          transition:
+            'opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
+          // 触摸设备无悬停态，保持更清晰的常驻按钮
+          '@media (hover: none)': {
+            opacity: copied ? 1 : 0.85,
+          },
+          ...(isDark
+            ? {
+                bgcolor: 'rgba(30, 41, 59, 0.82)',
+                borderColor: copied ? activeColor : 'rgba(255, 255, 255, 0.16)',
+                color: copied ? activeColor : '#e2e8f0',
+                '&:hover': {
+                  bgcolor: 'rgba(51, 65, 85, 0.95)',
+                  borderColor: copied
+                    ? activeColor
+                    : 'rgba(255, 255, 255, 0.28)',
+                  color: copied ? activeColor : '#ffffff',
+                },
+              }
+            : {
+                bgcolor: 'rgba(255, 255, 255, 0.88)',
+                borderColor: copied ? activeColor : 'rgba(15, 23, 42, 0.14)',
+                color: copied ? activeColor : '#334155',
+                '&:hover': {
+                  bgcolor: '#ffffff',
+                  borderColor: copied ? activeColor : 'rgba(15, 23, 42, 0.25)',
+                  color: copied ? activeColor : '#0f172a',
+                },
+              }),
+          '&:focus-visible': {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: 1,
+          },
+        }}
+      >
+        {copied ? (
+          <CheckIcon sx={{ fontSize: 14 }} />
+        ) : (
+          <ContentCopyIcon sx={{ fontSize: 14 }} />
+        )}
+        <span>{label}</span>
+      </Box>
+      <pre {...preProps} />
+    </Box>
+  );
+};
 
 interface MarkDownProps {
   loading?: boolean;
@@ -311,13 +462,26 @@ const MarkDown = ({ loading = false, content }: MarkDownProps) => {
               />
             );
           },
+          pre: (props: React.HTMLAttributes<HTMLPreElement>) => {
+            if (isMermaidCodeBlock(props.children)) {
+              return <pre {...props} />;
+            }
+            const code = extractCodeText(props.children).replace(/\n$/, '');
+            return (
+              <CodeBlock
+                code={code}
+                isDark={themeMode === 'dark'}
+                preProps={props}
+              />
+            );
+          },
           code({
             children,
             className,
             style,
             ...rest
           }: React.HTMLAttributes<HTMLElement>) {
-            const match = /language-(\w+)/.exec(className || '');
+            const match = CODE_LANG_PATTERN.exec(className || '');
             if (match?.[1] === 'mermaid') {
               return <MermaidDiagram chart={String(children)} />;
             }
