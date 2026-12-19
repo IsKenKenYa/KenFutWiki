@@ -1,10 +1,14 @@
 package v1
 
 import (
+	"errors"
+
 	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
 
 	v1 "github.com/chaitin/panda-wiki/api/nav/v1"
 	"github.com/chaitin/panda-wiki/consts"
+	"github.com/chaitin/panda-wiki/domain"
 	"github.com/chaitin/panda-wiki/handler"
 	"github.com/chaitin/panda-wiki/log"
 	"github.com/chaitin/panda-wiki/middleware"
@@ -38,6 +42,7 @@ func NewNavHandler(
 	group.DELETE("/delete", h.NavDelete)
 	group.PATCH("/update", h.NavUpdate)
 	group.POST("/move", h.NavMove)
+	group.PUT("/permission", h.NavPermissionEdit)
 
 	return h
 }
@@ -179,4 +184,39 @@ func (h *NavHandler) NavUpdate(c echo.Context) error {
 		return h.NewResponseWithError(c, "update nav failed", err)
 	}
 	return h.NewResponseWithData(c, nil)
+}
+
+// NavPermissionEdit
+//
+//	@Summary		批量更新目录分组权限
+//	@Description	Batch update permissions and auth groups for all nodes under a nav catalog
+//	@Tags			Nav
+//	@Accept			json
+//	@Produce		json
+//	@Security		bearerAuth
+//	@Param			body	body		v1.NavPermissionEditReq	true	"Params"
+//	@Success		200		{object}	domain.PWResponse{data=v1.NavPermissionEditResp}
+//	@Router			/api/v1/nav/permission [put]
+func (h *NavHandler) NavPermissionEdit(c echo.Context) error {
+	ctx := c.Request().Context()
+
+	var req v1.NavPermissionEditReq
+	if err := c.Bind(&req); err != nil {
+		return h.NewResponseWithError(c, "invalid request", err)
+	}
+	if err := c.Validate(req); err != nil {
+		return h.NewResponseWithError(c, "validate request params failed", err)
+	}
+
+	resp, err := h.usecase.UpdatePermissions(ctx, &req, consts.GetLicenseEdition(c))
+	if err != nil {
+		if errors.Is(err, domain.ErrPermissionDenied) {
+			return h.NewResponseWithErrCode(c, domain.ErrCodePermissionDenied)
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return h.NewResponseWithError(c, "nav not found in knowledge base", err)
+		}
+		return h.NewResponseWithError(c, "update nav permissions failed", err)
+	}
+	return h.NewResponseWithData(c, resp)
 }

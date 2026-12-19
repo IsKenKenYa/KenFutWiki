@@ -33,12 +33,14 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import NavEditModal from './NavEditModal';
+import NavPermissionModal from './NavPermissionModal';
 
 const SortableNavItem = ({
   nav,
   selected,
   onSelect,
   onEdit,
+  onBatchPermissions,
   onDelete,
   showDelete,
   isLast,
@@ -48,6 +50,7 @@ const SortableNavItem = ({
   selected: boolean;
   onSelect: () => void;
   onEdit: () => void;
+  onBatchPermissions: () => void;
   onDelete: () => void;
   showDelete: boolean;
   isLast: boolean;
@@ -95,7 +98,8 @@ const SortableNavItem = ({
             px: 2,
             lineHeight: '40px',
             height: 40,
-            width: 140,
+            minWidth: 168,
+            whiteSpace: 'nowrap',
             borderRadius: '5px',
             cursor: 'pointer',
             '&:hover': {
@@ -107,6 +111,31 @@ const SortableNavItem = ({
         </Stack>
       ),
       onClick: onEdit,
+    },
+    {
+      key: 'permission',
+      label: (
+        <Stack
+          direction='row'
+          alignItems='center'
+          sx={{
+            fontSize: 14,
+            px: 2,
+            lineHeight: '40px',
+            height: 40,
+            minWidth: 168,
+            whiteSpace: 'nowrap',
+            borderRadius: '5px',
+            cursor: 'pointer',
+            '&:hover': {
+              bgcolor: addOpacityToColor(theme.palette.primary.main, 0.1),
+            },
+          }}
+        >
+          {t('nav.batchPermissions')}
+        </Stack>
+      ),
+      onClick: onBatchPermissions,
     },
     ...(showDelete
       ? [
@@ -121,7 +150,8 @@ const SortableNavItem = ({
                   px: 2,
                   lineHeight: '40px',
                   height: 40,
-                  width: 140,
+                  minWidth: 168,
+                  whiteSpace: 'nowrap',
                   borderRadius: '5px',
                   cursor: 'pointer',
                   color: 'error.main',
@@ -246,6 +276,10 @@ const DocPageNavs = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editingNav, setEditingNav] = useState<V1NavListResp | null>(null);
+  const [permissionOpen, setPermissionOpen] = useState(false);
+  const [permissionNav, setPermissionNav] = useState<V1NavListResp | null>(
+    null,
+  );
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletingNav, setDeletingNav] = useState<V1NavListResp | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
@@ -333,6 +367,21 @@ const DocPageNavs = ({
     setEditingNav(nav);
     setEditOpen(true);
   }, []);
+
+  const handleBatchPermissions = useCallback((nav: V1NavListResp) => {
+    setPermissionNav(nav);
+    setPermissionOpen(true);
+  }, []);
+
+  const handlePermissionClose = useCallback(() => {
+    setPermissionOpen(false);
+    setPermissionNav(null);
+  }, []);
+
+  const handlePermissionSuccess = useCallback(() => {
+    handlePermissionClose();
+    refresh?.();
+  }, [handlePermissionClose, refresh]);
 
   const handleAdd = useCallback(() => {
     setEditingNav(null);
@@ -445,6 +494,7 @@ const DocPageNavs = ({
                     selected={selectedId === nav.id}
                     onSelect={() => handleSelect(nav.id!)}
                     onEdit={() => handleEdit(nav)}
+                    onBatchPermissions={() => handleBatchPermissions(nav)}
                     onDelete={() => handleDeleteClick(nav)}
                     showDelete={sortedNavs.length > 1}
                     isLast={i === sortedNavs.length - 1}
@@ -514,6 +564,13 @@ const DocPageNavs = ({
         onClose={handleEditClose}
         onSuccess={handleEditSuccess}
         nav={editingNav}
+        kb_id={kb_id}
+      />
+      <NavPermissionModal
+        open={permissionOpen}
+        onClose={handlePermissionClose}
+        onSuccess={handlePermissionSuccess}
+        nav={permissionNav}
         kb_id={kb_id}
       />
       <Modal

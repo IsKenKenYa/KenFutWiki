@@ -3,10 +3,13 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 
 	v1 "github.com/chaitin/panda-wiki/api/nav/v1"
+	"github.com/chaitin/panda-wiki/consts"
 	"github.com/chaitin/panda-wiki/domain"
 	"github.com/chaitin/panda-wiki/log"
 	"github.com/chaitin/panda-wiki/repo/mq"
@@ -100,4 +103,89 @@ func (u *NavUsecase) Delete(ctx context.Context, req *v1.NavDeleteReq) error {
 
 func (u *NavUsecase) Update(ctx context.Context, req *v1.NavUpdateReq) error {
 	return u.navRepo.Update(ctx, req.KbId, req.ID, req.Name)
+}
+
+func isValidNodeAccessPerm(perm consts.NodeAccessPerm) bool {
+	return perm == consts.NodeAccessPermOpen ||
+		perm == consts.NodeAccessPermPartial ||
+		perm == consts.NodeAccessPermClosed
+}
+
+func ValidateNavPermissionEdit(req *v1.NavPermissionEditReq, edition consts.LicenseEdition) error {
+	if req == nil || req.Permissions == nil {
+		return errors.New("permissions is required")
+	}
+	if !isValidNodeAccessPerm(req.Permissions.Answerable) ||
+		!isValidNodeAccessPerm(req.Permissions.Visitable) ||
+		!isValidNodeAccessPerm(req.Permissions.Visible) {
+		return errors.New("invalid permission value")
+	}
+	if !slices.Contains([]consts.LicenseEdition{consts.LicenseEditionBusiness, consts.LicenseEditionEnterprise}, edition) {
+		if req.Permissions.Answerable == consts.NodeAccessPermPartial ||
+			req.Permissions.Visitable == consts.NodeAccessPermPartial ||
+			req.Permissions.Visible == consts.NodeAccessPermPartial {
+			return domain.ErrPermissionDenied
+		}
+		if req.AnswerableGroups != nil || req.VisitableGroups != nil || req.VisibleGroups != nil {
+			return domain.ErrPermissionDenied
+		}
+	}
+	return nil
+}
+
+func buildNavPermissionGroupUpdates(req *v1.NavPermissionEditReq, edition consts.LicenseEdition) map[consts.NodePermName][]int {
+	if !slices.Contains([]consts.LicenseEdition{consts.LicenseEditionBusiness, consts.LicenseEditionEnterprise}, edition) {
+		return nil
+	}
+	pick := func(perm consts.NodeAccessPerm, groups *[]int) []int {
+		if perm != consts.NodeAccessPermPartial || groups == nil {
+			return []int{}
+		}
+		return *groups
+	}
+	return map[consts.NodePermName][]int{
+		consts.NodePermNameAnswerable: pick(req.Permissions.Answerable, req.AnswerableGroups),
+		consts.NodePermNameVisitable:  pick(req.Permissions.Visitable, req.VisitableGroups),
+		consts.NodePermNameVisible:    pick(req.Permissions.Visible, req.VisibleGroups),
+	}
+}
+
+func (u *NavUsecase) UpdatePermissions(ctx context.Context, req *v1.NavPermissionEditReq, edition consts.LicenseEdition) (*v1.NavPermissionEditResp, error) {
+	if err := ValidateNavPermissionEdit(req, edition); err != nil {
+		return nil, err
+	}
+	groupUpdates := buildNavPermissionGroupUpdates(req, edition)
+	nodeIDs, err := u.nodeRepo.UpdatePermissionsByNavID(ctx, req.KbId, req.NavId, *req.Permissions, groupUpdates)
+	if err != nil {
+		return nil, err
+	}
+	if len(nodeIDs) == 0 {
+		return &v1.NavPermissionEditResp{UpdatedCount: 0}, nil
+	}
+
+	nodeReleases, err := u.nodeRepo.GetLatestNodeReleaseByNodeIDs(ctx, req.KbId, nodeIDs)
+	if err != nil {
+		return nil, fmt.Errorf("get latest node release failed: %w", err)
+	}
+	if len(nodeReleases) > 0 {
+		vectorReqs := make([]*domain.NodeReleaseVectorRequest, 0, len(nodeReleases))
+		for _, release := range nodeReleases {
+			if release.DocID == "" {
+				continue
+			}
+			vectorReqs = append(vectorReqs, &domain.NodeReleaseVectorRequest{
+				KBID:   req.KbId,
+				NodeID: release.NodeID,
+				DocID:  release.DocID,
+				Action: "update_group_ids",
+			})
+		}
+		if len(vectorReqs) > 0 {
+			if err := u.ragRepo.AsyncUpdateNodeReleaseVector(ctx, vectorReqs); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return &v1.NavPermissionEditResp{UpdatedCount: len(nodeIDs)}, nil
 }

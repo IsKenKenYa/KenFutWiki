@@ -1533,6 +1533,124 @@ func (r *NodeRepository) UpdateNodeGroupByKbIDAndNodeIds(ctx context.Context, no
 	})
 }
 
+func normalizeAuthGroupIDs(groupIDs []int) []int {
+	if len(groupIDs) == 0 {
+		return nil
+	}
+	seen := make(map[int]struct{}, len(groupIDs))
+	result := make([]int, 0, len(groupIDs))
+	for _, id := range groupIDs {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	return result
+}
+
+// UpdatePermissionsByNavID 校验目录与用户组归属后，在单事务内原子更新该目录下全部节点的权限与分组关联。
+func (r *NodeRepository) UpdatePermissionsByNavID(
+	ctx context.Context,
+	kbID, navID string,
+	permissions domain.NodePermissions,
+	groupUpdates map[consts.NodePermName][]int,
+) ([]string, error) {
+	const nodeBatchSize = 500
+	const groupDeleteBatchSize = 1000
+	var nodeIDs []string
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var nav domain.Nav
+		if err := tx.Model(&domain.Nav{}).
+			Select("id").
+			Where("id = ? AND kb_id = ?", navID, kbID).
+			First(&nav).Error; err != nil {
+			return err
+		}
+
+		normalizedGroups := make(map[consts.NodePermName][]int, len(groupUpdates))
+		allGroupIDs := make([]int, 0)
+		for perm, ids := range groupUpdates {
+			cleaned := normalizeAuthGroupIDs(ids)
+			normalizedGroups[perm] = cleaned
+			allGroupIDs = append(allGroupIDs, cleaned...)
+		}
+		uniqueGroupIDs := normalizeAuthGroupIDs(allGroupIDs)
+		if len(uniqueGroupIDs) > 0 {
+			var foundCount int64
+			if err := tx.Model(&domain.AuthGroup{}).
+				Where("kb_id = ? AND id IN (?)", kbID, uniqueGroupIDs).
+				Count(&foundCount).Error; err != nil {
+				return err
+			}
+			if foundCount != int64(len(uniqueGroupIDs)) {
+				return domain.ErrPermissionDenied
+			}
+		}
+
+		if err := tx.Model(&domain.Node{}).
+			Where("kb_id = ? AND nav_id = ?", kbID, navID).
+			Pluck("id", &nodeIDs).Error; err != nil {
+			return err
+		}
+		if len(nodeIDs) == 0 {
+			return nil
+		}
+
+		for i := 0; i < len(nodeIDs); i += nodeBatchSize {
+			end := i + nodeBatchSize
+			if end > len(nodeIDs) {
+				end = len(nodeIDs)
+			}
+			if err := tx.Model(&domain.Node{}).
+				Where("id IN (?) AND kb_id = ? AND nav_id = ?", nodeIDs[i:end], kbID, navID).
+				Update("permissions", permissions).Error; err != nil {
+				return err
+			}
+		}
+
+		for perm, groupIDs := range normalizedGroups {
+			for i := 0; i < len(nodeIDs); i += groupDeleteBatchSize {
+				end := i + groupDeleteBatchSize
+				if end > len(nodeIDs) {
+					end = len(nodeIDs)
+				}
+				if err := tx.Model(&domain.NodeAuthGroup{}).
+					Where("node_id IN (?) AND perm = ?", nodeIDs[i:end], perm).
+					Delete(&domain.NodeAuthGroup{}).Error; err != nil {
+					return err
+				}
+			}
+			if len(groupIDs) == 0 {
+				continue
+			}
+			nodeGroups := make([]domain.NodeAuthGroup, 0, len(nodeIDs)*len(groupIDs))
+			for _, nodeID := range nodeIDs {
+				for _, groupID := range groupIDs {
+					nodeGroups = append(nodeGroups, domain.NodeAuthGroup{
+						NodeID:      nodeID,
+						AuthGroupID: groupID,
+						Perm:        perm,
+					})
+				}
+			}
+			if err := tx.Model(&domain.NodeAuthGroup{}).CreateInBatches(&nodeGroups, 100).Error; err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return nodeIDs, nil
+}
+
 func (r *NodeRepository) GetNodeGroupByNodeId(ctx context.Context, nodeId string) ([]domain.NodeGroupDetail, error) {
 	nodeGroup := make([]domain.NodeGroupDetail, 0)
 	if err := r.db.WithContext(ctx).

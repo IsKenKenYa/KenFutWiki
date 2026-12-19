@@ -366,7 +366,12 @@
     "deleteWarningJoin": "，且",
     "deleteWarningIrrecoverable": "不可恢复",
     "deleteWarningSuffix": "，请谨慎操作。",
-    "deleteTitle": "删除目录"
+    "deleteTitle": "删除目录",
+    "batchPermissions": "批量设置分组权限",
+    "batchPermissionsTitle": "批量设置目录分组权限",
+    "batchPermissionsDesc": "将以下权限设置应用到目录「{{name}}」下的全部文档和文件夹，覆盖原有配置。",
+    "batchPermissionsSuccess": "已更新 {{count}} 篇文档/文件夹的分组权限",
+    "batchPermissionsNoGroups": "暂无可选用户组，请先在设置中创建用户组"
   },
   "addDoc": {
     "importFile": "导入文件",

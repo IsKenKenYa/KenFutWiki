@@ -366,7 +366,12 @@
     "deleteWarningJoin": ", and this",
     "deleteWarningIrrecoverable": "cannot be undone",
     "deleteWarningSuffix": ". Please proceed carefully.",
-    "deleteTitle": "Delete catalog"
+    "deleteTitle": "Delete catalog",
+    "batchPermissions": "Set group permissions",
+    "batchPermissionsTitle": "Batch set catalog group permissions",
+    "batchPermissionsDesc": "Apply the following permissions to all documents and folders in \"{{name}}\", overriding existing settings.",
+    "batchPermissionsSuccess": "Updated group permissions for {{count}} items",
+    "batchPermissionsNoGroups": "No user groups available. Create groups in Settings first."
   },
   "addDoc": {
     "importFile": "Import file",
