@@ -101,6 +101,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     localStorage.setItem('kfw-editor-auto-save', enabled ? 'true' : 'false');
   }, []);
   const initialStateRef = useRef({
+    title: defaultDetail.name || '',
     content: defaultDetail.content || '',
     summary: defaultDetail.meta?.summary || '',
     emoji: defaultDetail.meta?.emoji || '',
@@ -324,7 +325,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     }
   }, [editorRef.editor, t]);
 
-  const changeCatalogItem = useCallback(() => {
+  const saveCurrentDocument = useCallback(async () => {
     if ((editorRef && editorRef.editor) || isRawHtml) {
       let content = nodeDetail?.content || '';
       if (!isMarkdown && !isRawHtml) {
@@ -333,18 +334,41 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
           content: content,
         });
       }
-      onSave(content);
+      if (
+        title !== initialStateRef.current.title ||
+        summary !== initialStateRef.current.summary
+      ) {
+        await putApiV1NodeDetail({
+          id: defaultDetail.id!,
+          kb_id: defaultDetail.kb_id!,
+          nav_id: defaultDetail.nav_id || '',
+          name: title,
+          summary,
+        });
+        updateDetail({
+          name: title,
+          meta: {
+            ...nodeDetailRef.current?.meta,
+            summary,
+          },
+        });
+      }
+      await onSave(content);
       initialStateRef.current = {
-        content: content,
-        summary: summary,
+        title: title || '',
+        content,
+        summary,
         emoji: nodeDetail?.meta?.emoji || '',
       };
       setIsEditing(false);
     }
   }, [
-    id,
+    defaultDetail.id,
+    defaultDetail.kb_id,
+    defaultDetail.nav_id,
     editorRef,
     onSave,
+    title,
     summary,
     nodeDetail?.meta?.emoji,
     nodeDetail?.content,
@@ -356,14 +380,14 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 's') {
         event.preventDefault();
-        changeCatalogItem();
+        void saveCurrentDocument();
       }
       if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
         event.preventDefault();
         setCatalogOpen(!catalogOpen);
       }
     },
-    [changeCatalogItem, catalogOpen, setCatalogOpen],
+    [saveCurrentDocument, catalogOpen, setCatalogOpen],
   );
 
   const renderEditorTitleEmojiSummary = () => {
@@ -606,10 +630,6 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     );
   };
 
-  useEffect(() => {
-    setSummary(nodeDetail?.meta?.summary || '');
-  }, [nodeDetail]);
-
   // 当summary变化时检查是否有编辑
   useEffect(() => {
     checkIfEdited();
@@ -619,6 +639,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     setTitle(defaultDetail?.name || '');
     setSummary(defaultDetail?.meta?.summary || '');
     initialStateRef.current = {
+      title: defaultDetail?.name || '',
       content: defaultDetail.content || '',
       summary: defaultDetail.meta?.summary || '',
       emoji: defaultDetail.meta?.emoji || '',
@@ -649,6 +670,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
       });
       editorRef.setContent(newContent);
       initialStateRef.current = {
+        title: state.node.name || title || '',
         content: newContent,
         summary: newSummary,
         emoji: newEmoji,
@@ -672,6 +694,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
         onSave(content);
         // 更新初始状态引用
         initialStateRef.current = {
+          title: title || '',
           content: content,
           summary: summary,
           emoji: nodeDetail?.meta?.emoji || '',
@@ -691,6 +714,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
         onSave(content);
         // 更新初始状态引用
         initialStateRef.current = {
+          title: title || '',
           content: content,
           summary: summary,
           emoji: nodeDetail?.meta?.emoji || '',
@@ -720,36 +744,17 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
   useEffect(() => {
     saveCurrentDocRef.current = async () => {
-      if (editorRef?.editor || isRawHtml) {
-        let content = nodeDetail?.content || '';
-        if (!isMarkdown && !isRawHtml) {
-          content = editorRef.getContent();
-          updateDetail({ content });
-        }
-        await onSave(content);
-        initialStateRef.current = {
-          content: content,
-          summary: summary,
-          emoji: nodeDetail?.meta?.emoji || '',
-        };
-        setIsEditing(false);
-      }
+      if (!autoSaveRef.current) return;
+      await saveCurrentDocument();
     };
     return () => {
       saveCurrentDocRef.current = null;
     };
-  }, [
-    editorRef,
-    isMarkdown,
-    nodeDetail?.content,
-    nodeDetail?.meta?.emoji,
-    onSave,
-    summary,
-    saveCurrentDocRef,
-  ]);
+  }, [saveCurrentDocument, saveCurrentDocRef]);
 
   useEffect(() => {
     if (id !== defaultDetail.id) {
+      if (!autoSaveRef.current) return;
       // 检查当前文档是否存在于目录数据中（避免保存已删除的文档）
       const checkDocExists = (items: typeof catalogData): boolean => {
         for (const item of items) {
@@ -761,10 +766,10 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
       // 只有文档存在时才执行保存
       if (checkDocExists(catalogData)) {
-        changeCatalogItem();
+        void saveCurrentDocument();
       }
     }
-  }, [id, catalogData, defaultDetail.id, changeCatalogItem]);
+  }, [id, catalogData, defaultDetail.id, saveCurrentDocument]);
 
   return (
     <>
@@ -785,33 +790,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
           updateDetail={updateDetail}
           autoSave={autoSave}
           onAutoSaveChange={handleToggleAutoSave}
-          handleSave={async () => {
-            if (editorRef || isRawHtml) {
-              let content = nodeDetail?.content || '';
-              if (!isMarkdown && !isRawHtml) {
-                content = editorRef.getContent();
-                updateDetail({
-                  content: content,
-                });
-              }
-              if (!autoSaveRef.current) {
-                await putApiV1NodeDetail({
-                  id: defaultDetail.id!,
-                  kb_id: defaultDetail.kb_id!,
-                  nav_id: defaultDetail.nav_id || '',
-                  name: title,
-                  summary,
-                });
-              }
-              await onSave(content);
-              initialStateRef.current = {
-                content: content,
-                summary: summary,
-                emoji: nodeDetail?.meta?.emoji || '',
-              };
-              setIsEditing(false);
-            }
-          }}
+          handleSave={saveCurrentDocument}
           extraActions={
             <Stack direction='row' alignItems='center'>
               <ContentMetadataButton

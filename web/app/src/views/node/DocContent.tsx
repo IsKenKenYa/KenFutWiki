@@ -52,7 +52,14 @@ const DocContent = ({
   pageTargets?: PageTarget[];
   articleLayout?: boolean;
 }) => {
-  const { mobile = false, authInfo, kbDetail, catalogWidth, tree } = useStore();
+  const {
+    mobile = false,
+    authInfo,
+    kbDetail,
+    catalogWidth,
+    tree,
+    themeMode,
+  } = useStore();
   const basePath = useBasePath();
   const tComment = useTranslations('comment');
   const tNode = useTranslations('node');
@@ -373,6 +380,20 @@ const DocContent = ({
                   lineHeight: 1.9,
                 },
               }),
+            // 暗色模式下覆盖富文本粘贴残留的浅色表格背景与深色文字
+            ...(themeMode === 'dark' && {
+              '& table tr': {
+                backgroundColor: '#141923 !important',
+              },
+              '& table tr:nth-of-type(2n), & table thead tr': {
+                backgroundColor: '#202531 !important',
+              },
+              '& table th, & table td': {
+                backgroundColor: 'transparent !important',
+                color: '#ffffff !important',
+                borderColor: '#525770 !important',
+              },
+            }),
             video: {
               width: '100%',
               maxWidth: '100%',

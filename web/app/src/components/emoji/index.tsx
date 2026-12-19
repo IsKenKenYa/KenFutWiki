@@ -10,6 +10,7 @@ import {
   IconWenjianjiaKai,
   IconWenjian,
 } from '@panda-wiki/icons';
+import { NodeIcon } from '@panda-wiki/ui';
 
 interface EmojiPickerProps {
   type: 1 | 2;
@@ -71,9 +72,7 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({
         }}
       >
         {value ? (
-          <Box component='span' sx={{ fontSize: 14, ...iconSx }}>
-            {value}
-          </Box>
+          <NodeIcon value={value} size={16} sx={iconSx} />
         ) : (
           <>
             {type === 1 ? (

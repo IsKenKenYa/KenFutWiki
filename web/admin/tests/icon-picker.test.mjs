@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-const ICONIFY_VALUE_RE = /^icon:([a-z0-9-]+):([a-z0-9-]+)$/;
-
-function parseIconifyValue(value) {
-  if (!value) return null;
-  const match = ICONIFY_VALUE_RE.exec(value.trim());
-  if (!match) return null;
-  return { prefix: match[1], name: match[2] };
-}
+import {
+  formatIconifyValue,
+  getIconifySvgUrl,
+  parseIconifyValue,
+} from '../../packages/ui/src/nodeIcon/parse.mjs';
 
 test('解析合法的开源图标协议值', () => {
   assert.deepEqual(parseIconifyValue('icon:lucide:folder-code'), {
@@ -19,6 +15,14 @@ test('解析合法的开源图标协议值', () => {
     prefix: 'simple-icons',
     name: 'nextdotjs',
   });
+  assert.equal(
+    formatIconifyValue('Lucide', 'Folder-Open'),
+    'icon:lucide:folder-open',
+  );
+  assert.equal(
+    getIconifySvgUrl('lucide', 'folder-open'),
+    'https://api.iconify.design/lucide/folder-open.svg',
+  );
 });
 
 test('原生 Emoji 与非法路径不误识别为开源图标协议', () => {

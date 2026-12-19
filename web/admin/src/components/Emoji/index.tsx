@@ -142,7 +142,7 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({
       } catch {
         if (!controller.signal.aborted) {
           setSearchError(true);
-          setRemoteIcons([]);
+          setRemoteIcons(null);
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -266,6 +266,16 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({
               })}
             </Stack>
 
+            {searchError && (
+              <Typography
+                variant='caption'
+                color='warning.main'
+                sx={{ display: 'block', mb: 1 }}
+              >
+                {t('iconPicker.searchFailed')}
+              </Typography>
+            )}
+
             <Box
               sx={{
                 maxHeight: 256,
@@ -289,9 +299,7 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({
                   color='text.secondary'
                   sx={{ gridColumn: '1 / -1', textAlign: 'center', py: 4 }}
                 >
-                  {searchError
-                    ? t('iconPicker.searchFailed')
-                    : t('iconPicker.empty')}
+                  {t('iconPicker.empty')}
                 </Typography>
               ) : (
                 displayedIcons.map(iconVal => {

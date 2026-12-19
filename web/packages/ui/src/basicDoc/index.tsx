@@ -4,6 +4,7 @@ import React from 'react';
 import { styled, Grid, Box, alpha } from '@mui/material';
 import { StyledTopicBox, StyledTopicTitle } from '../component/styledCommon';
 import IconWenjian from '@panda-wiki/icons/IconWenjian';
+import NodeIcon from '../nodeIcon';
 import {
   useFadeInText,
   useCardFadeInAnimation,
@@ -93,7 +94,7 @@ const BasicDocItem: React.FC<{
       >
         <StyledBasicDocItemTitle className='basic-doc-item-title'>
           {item.emoji ? (
-            <Box>{item.emoji}</Box>
+            <NodeIcon value={item.emoji} size={16} />
           ) : (
             <IconWenjian sx={{ fontSize: 16, flexShrink: 0 }} />
           )}

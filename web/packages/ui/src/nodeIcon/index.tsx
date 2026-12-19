@@ -2,8 +2,11 @@
 
 import { Box, SxProps, Theme } from '@mui/material';
 import React from 'react';
-
-const ICONIFY_VALUE_RE = /^icon:([a-z0-9-]+):([a-z0-9-]+)$/;
+import {
+  formatIconifyValue as formatIconifyValueRaw,
+  getIconifySvgUrl as getIconifySvgUrlRaw,
+  parseIconifyValue as parseIconifyValueRaw,
+} from './parse.mjs';
 
 export interface ParsedIconifyValue {
   prefix: string;
@@ -13,18 +16,15 @@ export interface ParsedIconifyValue {
 export function parseIconifyValue(
   value?: string | null,
 ): ParsedIconifyValue | null {
-  if (!value) return null;
-  const match = ICONIFY_VALUE_RE.exec(value.trim());
-  if (!match) return null;
-  return { prefix: match[1], name: match[2] };
+  return parseIconifyValueRaw(value) as ParsedIconifyValue | null;
 }
 
 export function formatIconifyValue(prefix: string, name: string): string {
-  return `icon:${prefix.toLowerCase().trim()}:${name.toLowerCase().trim()}`;
+  return formatIconifyValueRaw(prefix, name);
 }
 
 export function getIconifySvgUrl(prefix: string, name: string): string {
-  return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`;
+  return getIconifySvgUrlRaw(prefix, name);
 }
 
 export interface NodeIconProps {

@@ -8,6 +8,7 @@ import {
   IconWenjian,
   IconMulushu,
 } from '@panda-wiki/icons';
+import { NodeIcon } from '@panda-wiki/ui';
 import { CSSProperties, forwardRef, HTMLAttributes } from 'react';
 
 export type ItemProps = HTMLAttributes<HTMLDivElement> & {
@@ -89,11 +90,11 @@ const Item = forwardRef<HTMLDivElement, ItemProps>(
                       key={item.nav_id}
                     >
                       {it.emoji ? (
-                        <Box
-                          sx={{ fontSize: 14, color: '#2f80f7', flexShrink: 0 }}
-                        >
-                          {it.emoji}
-                        </Box>
+                        <NodeIcon
+                          value={it.emoji}
+                          size={14}
+                          sx={{ color: '#2f80f7' }}
+                        />
                       ) : it.type === 1 ? (
                         <IconWenjianjia
                           sx={{ fontSize: 14, color: '#2f80f7', flexShrink: 0 }}

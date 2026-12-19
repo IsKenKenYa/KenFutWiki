@@ -8,6 +8,7 @@ import {
   StyledEllipsis,
 } from '../component/styledCommon';
 import { IconWenjianjia, IconWenjian, IconMulushu } from '@panda-wiki/icons';
+import NodeIcon from '../nodeIcon';
 import {
   useFadeInText,
   useCardFadeInAnimation,
@@ -134,9 +135,7 @@ const NavDocItem: React.FC<{
               target='_blank'
             >
               {it.emoji ? (
-                <Box sx={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>
-                  {it.emoji}
-                </Box>
+                <NodeIcon value={it.emoji} size={14} />
               ) : it.type === 1 ? (
                 <IconWenjianjia sx={{ fontSize: 14, flexShrink: 0 }} />
               ) : (

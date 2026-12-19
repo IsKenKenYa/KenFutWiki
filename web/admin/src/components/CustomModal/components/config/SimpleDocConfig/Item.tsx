@@ -6,6 +6,7 @@ import {
   IconWenjianjia,
   IconWenjian,
 } from '@panda-wiki/icons';
+import { NodeIcon } from '@panda-wiki/ui';
 import { Ellipsis } from '@ctzhian/ui';
 import { CSSProperties, forwardRef, HTMLAttributes } from 'react';
 
@@ -67,9 +68,11 @@ const Item = forwardRef<HTMLDivElement, ItemProps>(
           >
             <Stack direction={'row'} alignItems={'center'} gap={1}>
               {item.emoji ? (
-                <Box sx={{ fontSize: 14, color: '#2f80f7', flexShrink: 0 }}>
-                  {item.emoji}
-                </Box>
+                <NodeIcon
+                  value={item.emoji}
+                  size={14}
+                  sx={{ color: '#2f80f7' }}
+                />
               ) : item.type === 1 ? (
                 <IconWenjianjia
                   sx={{ fontSize: 14, color: '#2f80f7', flexShrink: 0 }}

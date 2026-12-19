@@ -8,6 +8,7 @@ import {
   StyledEllipsis,
 } from '../component/styledCommon';
 import { IconWenjianjia, IconWenjian } from '@panda-wiki/icons';
+import NodeIcon from '../nodeIcon';
 import {
   useFadeInText,
   useCardFadeInAnimation,
@@ -108,7 +109,7 @@ const DirDocItem: React.FC<{
           }}
         >
           {item.emoji ? (
-            <Box>{item.emoji}</Box>
+            <NodeIcon value={item.emoji} size={16} />
           ) : (
             <IconWenjianjia sx={{ fontSize: 16, flexShrink: 0 }} />
           )}
@@ -122,7 +123,7 @@ const DirDocItem: React.FC<{
               target='_blank'
             >
               {it.emoji ? (
-                <Box>{it.emoji}</Box>
+                <NodeIcon value={it.emoji} size={14} />
               ) : (
                 <IconWenjian sx={{ fontSize: 14, flexShrink: 0 }} />
               )}

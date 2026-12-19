@@ -194,9 +194,16 @@ func (u *ConversationUsecase) FeedBack(ctx context.Context, feedback *domain.Fee
 	}
 	u.logger.Debug("feedback info", log.Any("feedback_info", messages.Info))
 
-	// 后端校验一下，只是允许用户进行一次投票
+	// 后端校验：同一条消息只允许投票一次；一键点踩后允许一次性补充点踩原因与标签。
 	if messages.Info.Score == 0 {
-		// 用户可以提供建议
+		if err := u.repo.UpdateMessageFeedback(ctx, feedback); err != nil {
+			return err
+		}
+	} else if messages.Info.Score == -1 &&
+		feedback.Score == -1 &&
+		messages.Info.FeedbackType == "" &&
+		messages.Info.FeedbackContent == "" &&
+		(feedback.Type != "" || feedback.FeedbackContent != "") {
 		if err := u.repo.UpdateMessageFeedback(ctx, feedback); err != nil {
 			return err
 		}

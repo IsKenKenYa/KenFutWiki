@@ -38,7 +38,7 @@ interface HeaderProps {
   edit: boolean;
   detail: V1NodeDetailResp;
   updateDetail: (detail: V1NodeDetailResp) => void;
-  handleSave: () => void;
+  handleSave: () => Promise<void> | void;
   handleExport: (type: string) => void;
   autoSave?: boolean;
   onAutoSaveChange?: (enabled: boolean) => void;
@@ -111,14 +111,12 @@ const Header = ({
     }
   }, [currentKb]);
 
-  const handlePublish = useCallback(() => {
+  const handlePublish = useCallback(async () => {
     if (nodeDetail?.status === 2 && !edit) {
       message.info(t('editor.alreadyLatest'));
     } else {
-      handleSave();
-      setTimeout(() => {
-        setPublishOpen(true);
-      }, 200);
+      await handleSave();
+      setPublishOpen(true);
     }
   }, [nodeDetail, edit, handleSave, t]);
 
