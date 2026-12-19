@@ -20,6 +20,9 @@ import { contentHref } from '@/features/kenfut/links';
 import type { ContentList } from '@/features/kenfut/types';
 import { useTranslations } from 'next-intl';
 
+const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
+type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
+
 interface SearchDocContentProps {
   inputRef: React.RefObject<HTMLInputElement | null>;
   placeholder: string;
@@ -35,12 +38,18 @@ export default function SearchDocContent({
   const { setQaModalOpen, qaModalOpen } = useStore();
   const [input, setInput] = useState('');
   const [scope, setScope] = useState<'all' | 'docs' | 'article'>('all');
+  const [pageSize, setPageSize] = useState<PageSize>(10);
   const [result, setResult] = useState<ContentList>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const request = useRef(0);
 
-  const search = async (page = 1, value = input, channel = scope) => {
+  const search = async (
+    page = 1,
+    value = input,
+    channel = scope,
+    size = pageSize,
+  ) => {
     if (!value.trim()) return;
     const id = ++request.current;
     setLoading(true);
@@ -50,7 +59,7 @@ export default function SearchDocContent({
         q: value.trim(),
         channel,
         page,
-        page_size: 10,
+        page_size: size,
       });
       if (id === request.current) setResult(response);
     } catch {
@@ -108,22 +117,44 @@ export default function SearchDocContent({
           {tCommon('search')}
         </Button>
       </Stack>
-      <TextField
-        select
-        size='small'
-        label={t('searchScope')}
-        value={scope}
-        onChange={event => {
-          const channel = event.target.value as typeof scope;
-          setScope(channel);
-          if (result && input.trim()) void search(1, input, channel);
-        }}
-        sx={{ width: 180, mb: 2 }}
-      >
-        <MenuItem value='all'>{t('allContent')}</MenuItem>
-        <MenuItem value='docs'>{t('docs')}</MenuItem>
-        <MenuItem value='article'>{t('articles')}</MenuItem>
-      </TextField>
+      <Stack direction='row' gap={1.5} sx={{ mb: 2, flexWrap: 'wrap' }}>
+        <TextField
+          select
+          size='small'
+          label={t('searchScope')}
+          value={scope}
+          onChange={event => {
+            const channel = event.target.value as typeof scope;
+            setScope(channel);
+            if (result && input.trim()) {
+              void search(1, input, channel, pageSize);
+            }
+          }}
+          sx={{ width: 180 }}
+        >
+          <MenuItem value='all'>{t('allContent')}</MenuItem>
+          <MenuItem value='docs'>{t('docs')}</MenuItem>
+          <MenuItem value='article'>{t('articles')}</MenuItem>
+        </TextField>
+        <TextField
+          select
+          size='small'
+          label={t('pageSize')}
+          value={pageSize}
+          onChange={event => {
+            const nextSize = Number(event.target.value) as PageSize;
+            setPageSize(nextSize);
+            if (result && input.trim()) void search(1, input, scope, nextSize);
+          }}
+          sx={{ width: 140 }}
+        >
+          {PAGE_SIZE_OPTIONS.map(size => (
+            <MenuItem key={size} value={size}>
+              {t('pageSizeOption', { count: size })}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Stack>
       {loading && (
         <Stack alignItems='center' sx={{ py: 3 }}>
           <CircularProgress size={28} />

@@ -343,7 +343,7 @@ const SearchDocContent: React.FC<SearchDocContentProps> = ({
               fontSize: 14,
             }}
           >
-            共找到 {searchResults.length} 个结果
+            {t('widgetFoundCount', { count: searchResults.length })}
           </Typography>
 
           {/* 搜索结果列表 */}
