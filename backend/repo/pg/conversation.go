@@ -168,22 +168,29 @@ func (r *ConversationRepository) GetConversationMessagesDetailByKbID(ctx context
 	return message, nil
 }
 
-// 更新反馈信息
-func (r *ConversationRepository) UpdateMessageFeedback(ctx context.Context, feedback *domain.FeedbackRequest) error {
-	// 更新字段
+// UpdateMessageFeedback 原子校验消息归属与旧投票状态并更新反馈信息，防止并发绕过单次投票约定。
+func (r *ConversationRepository) UpdateMessageFeedback(ctx context.Context, kbID string, feedback *domain.FeedbackRequest) (int64, error) {
 	feedbackInfo := domain.FeedBackInfo{
 		Score:           feedback.Score,
 		FeedbackType:    feedback.Type,
 		FeedbackContent: feedback.FeedbackContent,
 	}
 
-	// 更新消息的反馈信息
-	if err := r.db.WithContext(ctx).Model(&domain.ConversationMessage{}).
-		Where("id = ?", feedback.MessageId).
-		Update("info", feedbackInfo).Error; err != nil {
-		return err
+	q := r.db.WithContext(ctx).Model(&domain.ConversationMessage{}).
+		Where("id = ?", feedback.MessageId)
+	if kbID != "" {
+		q = q.Where("kb_id = ?", kbID)
 	}
-	return nil
+	result := q.Where(
+		`(COALESCE((info->>'score')::int, 0) = 0
+		  OR (COALESCE((info->>'score')::int, 0) = -1
+		      AND ? = -1
+		      AND COALESCE(info->>'feedback_type', '') = ''
+		      AND COALESCE(info->>'feedback_content', '') = ''
+		      AND (? <> '' OR ? <> '')))`,
+		int(feedback.Score), string(feedback.Type), feedback.FeedbackContent,
+	).Update("info", feedbackInfo)
+	return result.RowsAffected, result.Error
 }
 
 func (r *ConversationRepository) GetConversationFeedBackInfoByIDs(ctx context.Context, conversationIDs []string) (map[string]*domain.FeedBackInfo, error) {

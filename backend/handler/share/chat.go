@@ -243,8 +243,9 @@ func (h *ShareChatHandler) FeedBack(c echo.Context) error {
 	if err := c.Validate(&feedbackReq); err != nil {
 		return h.NewResponseWithError(c, "validate request failed", err)
 	}
+	kbID := c.Request().Header.Get("X-KB-ID")
 	h.logger.Debug("receive feedback request:", log.Any("feedback_request", feedbackReq))
-	if err := h.conversationUsecase.FeedBack(c.Request().Context(), &feedbackReq); err != nil {
+	if err := h.conversationUsecase.FeedBack(c.Request().Context(), kbID, &feedbackReq); err != nil {
 		return h.NewResponseWithError(c, "handle feedback failed", err)
 	}
 	return h.NewResponseWithData(c, "success")

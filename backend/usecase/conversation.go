@@ -186,28 +186,15 @@ func (u *ConversationUsecase) CreateConversation(ctx context.Context, conversati
 	return nil
 }
 
-func (u *ConversationUsecase) FeedBack(ctx context.Context, feedback *domain.FeedbackRequest) error {
-	// 先查询数据库，看看目前message的信息
-	messages, err := u.repo.GetConversationMessagesDetailByID(ctx, feedback.MessageId)
+func (u *ConversationUsecase) FeedBack(ctx context.Context, kbID string, feedback *domain.FeedbackRequest) error {
+	if feedback.Score != 1 && feedback.Score != -1 {
+		return fmt.Errorf("invalid feedback score")
+	}
+	affected, err := u.repo.UpdateMessageFeedback(ctx, kbID, feedback)
 	if err != nil {
 		return err
 	}
-	u.logger.Debug("feedback info", log.Any("feedback_info", messages.Info))
-
-	// 后端校验：同一条消息只允许投票一次；一键点踩后允许一次性补充点踩原因与标签。
-	if messages.Info.Score == 0 {
-		if err := u.repo.UpdateMessageFeedback(ctx, feedback); err != nil {
-			return err
-		}
-	} else if messages.Info.Score == -1 &&
-		feedback.Score == -1 &&
-		messages.Info.FeedbackType == "" &&
-		messages.Info.FeedbackContent == "" &&
-		(feedback.Type != "" || feedback.FeedbackContent != "") {
-		if err := u.repo.UpdateMessageFeedback(ctx, feedback); err != nil {
-			return err
-		}
-	} else {
+	if affected == 0 {
 		return fmt.Errorf("already voted for this message, please do not vote again")
 	}
 	return nil

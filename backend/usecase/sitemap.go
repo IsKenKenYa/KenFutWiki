@@ -115,3 +115,98 @@ func escapeSitemapLocation(location string) string {
 	_ = xml.EscapeText(&escaped, []byte(location))
 	return escaped.String()
 }
+
+// BuildRobotsTxt 生成公开站标准 robots.txt 内容。
+func BuildRobotsTxt(baseURL string) string {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	var sb strings.Builder
+	sb.WriteString("User-agent: *\n")
+	sb.WriteString("Allow: /\n")
+	sb.WriteString("Disallow: /auth/\n")
+	sb.WriteString("Disallow: /editor/\n")
+	if base != "" {
+		fmt.Fprintf(&sb, "\nSitemap: %s/sitemap.xml\n", base)
+	}
+	return sb.String()
+}
+
+func (u *SitemapUsecase) GetRobotsTxt(ctx context.Context, kbID string) (string, error) {
+	kb, err := u.appUsecase.GetKnowledgeBaseByID(ctx, kbID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get knowledge base: %w", err)
+	}
+	return BuildRobotsTxt(kb.AccessSettings.GetBaseUrl()), nil
+}
+
+// BuildLLMsTxt 按 llms.txt 规范生成面向 AI 爬虫与助手的站点内容索引。
+func BuildLLMsTxt(kbName, kbDesc, baseURL string, items []domain.KenFutContentItem) string {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	title := strings.TrimSpace(kbName)
+	if title == "" {
+		title = "KenFutWiki"
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "# %s\n\n", title)
+	if desc := strings.TrimSpace(kbDesc); desc != "" {
+		fmt.Fprintf(&sb, "> %s\n\n", desc)
+	}
+	if base != "" {
+		sb.WriteString("## Site Endpoints\n\n")
+		fmt.Fprintf(&sb, "- [Home](%s/welcome)\n", base)
+		fmt.Fprintf(&sb, "- [Blog](%s/blog)\n", base)
+		fmt.Fprintf(&sb, "- [RSS Feed](%s/rss.xml)\n", base)
+		fmt.Fprintf(&sb, "- [Sitemap](%s/sitemap.xml)\n\n", base)
+	}
+	var articles, docs []domain.KenFutContentItem
+	for _, item := range items {
+		if item.Channel == "article" || item.Channel == "both" {
+			articles = append(articles, item)
+		} else {
+			docs = append(docs, item)
+		}
+	}
+	writeSection := func(heading string, list []domain.KenFutContentItem) {
+		if len(list) == 0 {
+			return
+		}
+		fmt.Fprintf(&sb, "## %s\n\n", heading)
+		const maxEntries = 200
+		limit := len(list)
+		if limit > maxEntries {
+			limit = maxEntries
+		}
+		for _, item := range list[:limit] {
+			name := strings.ReplaceAll(strings.TrimSpace(item.Title), "\n", " ")
+			if name == "" {
+				name = item.ID
+			}
+			summary := strings.ReplaceAll(strings.TrimSpace(item.Summary), "\n", " ")
+			if summary != "" {
+				fmt.Fprintf(&sb, "- [%s](%s): %s\n", name, item.CanonicalURL, summary)
+			} else {
+				fmt.Fprintf(&sb, "- [%s](%s)\n", name, item.CanonicalURL)
+			}
+		}
+		sb.WriteString("\n")
+	}
+	writeSection("Articles", articles)
+	writeSection("Documentation", docs)
+	return sb.String()
+}
+
+func (u *SitemapUsecase) GetLLMsTxt(ctx context.Context, kbID string) (string, error) {
+	kb, err := u.appUsecase.GetKnowledgeBaseByID(ctx, kbID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get knowledge base: %w", err)
+	}
+	nodes, err := u.nodeUsecase.PublicContentSitemapRows(ctx, kbID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get node release list: %w", err)
+	}
+	baseURL := strings.TrimRight(kb.AccessSettings.GetBaseUrl(), "/")
+	items := make([]domain.KenFutContentItem, 0, len(nodes))
+	for _, node := range nodes {
+		items = append(items, contentItem(node, baseURL))
+	}
+	return BuildLLMsTxt(kb.Name, "", baseURL, items), nil
+}

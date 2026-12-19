@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -304,9 +305,7 @@ func (h *MCPServerHandler) recordToolCall(ctx context.Context, request mcp.CallT
 		call.ToolCallReq = domain.MCPJSON(reqJSON)
 	}
 	if len(respJSON) > 0 {
-		if len(respJSON) > mcpToolCallResponseLimit {
-			respJSON = respJSON[:mcpToolCallResponseLimit]
-		}
+		respJSON = truncateUTF8Bytes(respJSON, mcpToolCallResponseLimit)
 		call.ToolCallResp = string(respJSON)
 	}
 	call.Error = auditErr
@@ -321,6 +320,21 @@ func sanitizeMCPAuditPayload(toolName string, request mcp.CallToolRequest, resul
 	auditErr := errorMessage
 	if callErr != nil {
 		auditErr = callErr.Error()
+	}
+	if toolName == "upload_asset" {
+		reqSummary := map[string]any{
+			"name": toolName,
+			"arguments": map[string]any{
+				"filename":       request.GetString("filename", ""),
+				"content_type":   request.GetString("content_type", ""),
+				"content_bytes":  len(request.GetString("content", "")),
+				"has_source_url": strings.TrimSpace(request.GetString("source_url", "")) != "",
+				"redacted":       true,
+			},
+		}
+		reqJSON, _ := json.Marshal(reqSummary)
+		respJSON, _ := json.Marshal(result)
+		return reqJSON, respJSON, auditErr
 	}
 	if toolName != "import_article" {
 		reqJSON, _ := json.Marshal(request)
@@ -369,6 +383,17 @@ func sanitizeMCPAuditPayload(toolName string, request mcp.CallToolRequest, resul
 	reqJSON, _ := json.Marshal(reqSummary)
 	respJSON, _ := json.Marshal(respSummary)
 	return reqJSON, respJSON, auditErr
+}
+
+func truncateUTF8Bytes(data []byte, limit int) []byte {
+	if len(data) <= limit {
+		return data
+	}
+	trimmed := data[:limit]
+	for len(trimmed) > 0 && !utf8.Valid(trimmed) {
+		trimmed = trimmed[:len(trimmed)-1]
+	}
+	return trimmed
 }
 
 func mcpScopeList(authInfo *domain.MCPAuthInfo) []string {

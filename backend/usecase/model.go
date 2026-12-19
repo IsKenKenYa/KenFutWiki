@@ -95,11 +95,18 @@ func (u *ModelUsecase) replaceEmbeddingDatasets(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("create new dataset failed: %w", err)
 		}
-		if err := u.ragStore.DeleteKnowledgeBase(ctx, kb.DatasetID); err != nil {
-			return fmt.Errorf("delete old dataset failed: %w", err)
-		}
 		if err := u.kbRepo.UpdateDatasetID(ctx, kb.ID, newDatasetID); err != nil {
+			if newDatasetID != "" && newDatasetID != kb.DatasetID {
+				if delErr := u.ragStore.DeleteKnowledgeBase(ctx, newDatasetID); delErr != nil {
+					u.logger.Warn("cleanup orphan dataset failed after dataset id update error", log.String("kb_id", kb.ID), log.String("new_dataset_id", newDatasetID), log.Error(delErr))
+				}
+			}
 			return fmt.Errorf("update knowledge base dataset id failed: %w", err)
+		}
+		if kb.DatasetID != "" && kb.DatasetID != newDatasetID {
+			if err := u.ragStore.DeleteKnowledgeBase(ctx, kb.DatasetID); err != nil {
+				u.logger.Warn("delete old dataset failed after dataset switch", log.String("kb_id", kb.ID), log.String("old_dataset_id", kb.DatasetID), log.Error(err))
+			}
 		}
 	}
 	return nil

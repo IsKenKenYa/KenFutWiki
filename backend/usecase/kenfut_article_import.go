@@ -169,7 +169,7 @@ func processExternalArticleHTML(
 			}
 		}
 
-		coverURL := coverCandidate
+		coverURL := sanitizeArticleCoverURL(coverCandidate)
 		if localized, ok := uploadedMap[coverCandidate]; ok {
 			coverURL = localized
 		}
@@ -220,7 +220,7 @@ func processExternalArticleHTML(
 		contentType = "md"
 	}
 
-	coverURL := coverCandidate
+	coverURL := sanitizeArticleCoverURL(coverCandidate)
 	if localized, ok := uploadedMap[coverCandidate]; ok {
 		coverURL = localized
 	}
@@ -761,4 +761,18 @@ func appendUniqueString(items []string, val string) []string {
 		}
 	}
 	return append(items, val)
+}
+
+func sanitizeArticleCoverURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if strings.HasPrefix(trimmed, "/static-file/") {
+		return trimmed
+	}
+	if isRemoteHTTPURL(trimmed) {
+		return trimmed
+	}
+	return ""
 }

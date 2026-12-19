@@ -90,7 +90,7 @@ func TestEmbeddingModelChanged(t *testing.T) {
 	}
 }
 
-// 模拟首次删除旧 dataset 后写入新 ID 失败，后续保存复用已持久化的配置。
+// 模拟首次写入新 ID 失败，验证不误删旧 dataset 且清理孤儿新 dataset，后续保存复用已持久化的配置。
 func modelTestUsecase(t *testing.T, r *embeddingRAGStub, mode string, manual domain.Model) (*ModelUsecase, *int, *gorm.DB, error) {
 	t.Helper()
 	db, err := gorm.Open(postgres.Open("host=localhost dbname=unused"), &gorm.Config{DisableAutomaticPing: true, SkipDefaultTransaction: true})
@@ -270,7 +270,7 @@ func TestEmbeddingRebuildResumesOnRepeatedSave(t *testing.T) {
 	if err := save(); err != nil {
 		t.Fatal(err)
 	}
-	if r.created != 2 || len(r.deleted) != 2 || r.deleted[0] != "old-dataset" || r.deleted[1] != "old-dataset" {
+	if r.created != 2 || len(r.deleted) != 2 || r.deleted[0] != "first-dataset" || r.deleted[1] != "old-dataset" {
 		t.Fatalf("unexpected dataset replacement: created=%d deleted=%v", r.created, r.deleted)
 	}
 	if *count != 2 || len(queue.requests) != 4 {

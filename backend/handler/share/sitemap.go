@@ -27,6 +27,8 @@ func NewShareSitemapHandler(echo *echo.Echo, baseHandler *handler.BaseHandler, s
 
 	group := echo.Group("/sitemap.xml")
 	group.GET("", h.GetSitemap)
+	echo.GET("/robots.txt", h.GetRobotsTxt)
+	echo.GET("/llms.txt", h.GetLLMsTxt)
 
 	return h
 }
@@ -43,4 +45,28 @@ func (h *ShareSitemapHandler) GetSitemap(c echo.Context) error {
 	}
 
 	return c.Blob(http.StatusOK, echo.MIMEApplicationXMLCharsetUTF8, []byte(xml))
+}
+
+func (h *ShareSitemapHandler) GetRobotsTxt(c echo.Context) error {
+	kbID := c.Request().Header.Get("X-KB-ID")
+	if kbID == "" {
+		return h.NewResponseWithError(c, "kb_id is required", nil)
+	}
+	body, err := h.sitemapUsecase.GetRobotsTxt(c.Request().Context(), kbID)
+	if err != nil {
+		return h.NewResponseWithError(c, "failed to generate robots.txt", err)
+	}
+	return c.Blob(http.StatusOK, echo.MIMETextPlainCharsetUTF8, []byte(body))
+}
+
+func (h *ShareSitemapHandler) GetLLMsTxt(c echo.Context) error {
+	kbID := c.Request().Header.Get("X-KB-ID")
+	if kbID == "" {
+		return h.NewResponseWithError(c, "kb_id is required", nil)
+	}
+	body, err := h.sitemapUsecase.GetLLMsTxt(c.Request().Context(), kbID)
+	if err != nil {
+		return h.NewResponseWithError(c, "failed to generate llms.txt", err)
+	}
+	return c.Blob(http.StatusOK, "text/markdown; charset=utf-8", []byte(body))
 }

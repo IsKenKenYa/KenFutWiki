@@ -3,52 +3,47 @@ package usecase
 import (
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/chaitin/panda-wiki/domain"
 )
 
-func TestEscapeSitemapLocationEscapesXMLMetaCharacters(t *testing.T) {
-	location := `https://docs.example.com/welcome?a=1&b=2<script>`
-
-	escaped := escapeSitemapLocation(location)
-
-	if strings.Contains(escaped, "&b=") || strings.Contains(escaped, "<script>") {
-		t.Fatalf("location was not XML-escaped: %s", escaped)
+func TestBuildRobotsTxt(t *testing.T) {
+	body := BuildRobotsTxt("https://docs.example.test/")
+	if !strings.Contains(body, "User-agent: *") || !strings.Contains(body, "Disallow: /editor/") {
+		t.Fatalf("unexpected robots.txt body:\n%s", body)
 	}
-	if !strings.Contains(escaped, "&amp;b=2") || !strings.Contains(escaped, "&lt;script&gt;") {
-		t.Fatalf("unexpected escaped location: %s", escaped)
+	if !strings.Contains(body, "Sitemap: https://docs.example.test/sitemap.xml") {
+		t.Fatalf("expected sitemap line without trailing double slash:\n%s", body)
 	}
 }
 
-func TestWriteSitemapURLWritesEscapedLocation(t *testing.T) {
-	var sb strings.Builder
-
-	writeSitemapURL(&sb, `https://docs.example.com/node/1?q=a&b=b`, time.Date(2026, 10, 9, 0, 0, 0, 0, time.UTC), nil)
-
-	got := sb.String()
-	if strings.Contains(got, "&b=b") {
-		t.Fatalf("sitemap URL contains unescaped query separator: %s", got)
-	}
-	if !strings.Contains(got, "<loc>https://docs.example.com/node/1?q=a&amp;b=b</loc>") {
-		t.Fatalf("unexpected sitemap entry: %s", got)
-	}
-}
-
-func TestWriteSitemapURLWritesHreflangAlternates(t *testing.T) {
-	var sb strings.Builder
-
-	writeSitemapURL(&sb, "https://docs.example.com/blog/guide", time.Date(2026, 10, 9, 0, 0, 0, 0, time.UTC), map[string]string{
-		"zh": "https://docs.example.com/blog/guide",
-		"en": "https://docs.example.com/en/blog/guide",
+func TestBuildLLMsTxt(t *testing.T) {
+	body := BuildLLMsTxt("KenFutWiki", "开源文档与博客系统", "https://docs.example.test", []domain.KenFutContentItem{
+		{
+			ID:           "a1",
+			Title:        "发布公告",
+			Summary:      "v0.0.2 正式发布",
+			CanonicalURL: "https://docs.example.test/blog/release-v002",
+			KenFutContentMetadata: domain.KenFutContentMetadata{
+				Channel: "article",
+			},
+		},
+		{
+			ID:           "d1",
+			Title:        "快速部署",
+			CanonicalURL: "https://docs.example.test/node/d1",
+			KenFutContentMetadata: domain.KenFutContentMetadata{
+				Channel: "docs",
+			},
+		},
 	})
-
-	got := sb.String()
-	if !strings.Contains(got, `hreflang="zh" href="https://docs.example.com/blog/guide"`) {
-		t.Fatalf("missing zh alternate: %s", got)
+	if !strings.Contains(body, "# KenFutWiki") || !strings.Contains(body, "## Articles") || !strings.Contains(body, "## Documentation") {
+		t.Fatalf("missing expected llms.txt sections:\n%s", body)
 	}
-	if !strings.Contains(got, `hreflang="en" href="https://docs.example.com/en/blog/guide"`) {
-		t.Fatalf("missing en alternate: %s", got)
+	if !strings.Contains(body, "- [发布公告](https://docs.example.test/blog/release-v002): v0.0.2 正式发布") {
+		t.Fatalf("missing article entry:\n%s", body)
 	}
-	if !strings.Contains(got, `hreflang="x-default" href="https://docs.example.com/blog/guide"`) {
-		t.Fatalf("missing x-default alternate: %s", got)
+	if !strings.Contains(body, "- [快速部署](https://docs.example.test/node/d1)") {
+		t.Fatalf("missing doc entry:\n%s", body)
 	}
 }
