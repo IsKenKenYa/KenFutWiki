@@ -17,6 +17,13 @@ export { default as Feature } from './feature';
 export { default as Comment } from './comment';
 export { default as Question } from './question';
 export { default as BlockGrid } from './blockGrid';
+export {
+  default as NodeIcon,
+  parseIconifyValue,
+  formatIconifyValue,
+  getIconifySvgUrl,
+} from './nodeIcon';
+export type { NodeIconProps, ParsedIconifyValue } from './nodeIcon';
 
 // 导出动画 hooks
 export {

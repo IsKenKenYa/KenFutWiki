@@ -91,6 +91,15 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
   const [aiGenerateOpen, setAiGenerateOpen] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [autoSave, setAutoSave] = useState(
+    () => localStorage.getItem('kfw-editor-auto-save') !== 'false',
+  );
+  const autoSaveRef = useRef(autoSave);
+  autoSaveRef.current = autoSave;
+  const handleToggleAutoSave = useCallback((enabled: boolean) => {
+    setAutoSave(enabled);
+    localStorage.setItem('kfw-editor-auto-save', enabled ? 'true' : 'false');
+  }, []);
   const initialStateRef = useRef({
     content: defaultDetail.content || '',
     summary: defaultDetail.meta?.summary || '',
@@ -106,6 +115,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
   const debouncedUpdateSummary = useCallback(
     debounce((newSummary: string) => {
+      if (!autoSaveRef.current) return;
       putApiV1NodeDetail({
         id: defaultDetail.id!,
         kb_id: defaultDetail.kb_id!,
@@ -129,6 +139,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
   const debouncedUpdateTitle = useCallback(
     debounce((newTitle: string) => {
+      if (!autoSaveRef.current) return;
       putApiV1NodeDetail({
         id: defaultDetail.id!,
         kb_id: defaultDetail.kb_id!,
@@ -649,6 +660,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
 
   useEffect(() => {
     const handleTabClose = () => {
+      if (!autoSaveRef.current) return;
       if (isEditing) {
         let content = nodeDetail?.content || '';
         if (!isMarkdown && !isRawHtml) {
@@ -667,6 +679,7 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
       }
     };
     const handleVisibilityChange = () => {
+      if (!autoSaveRef.current) return;
       if (document.hidden && isEditing) {
         let content = nodeDetail?.content || '';
         if (!isMarkdown && !isRawHtml) {
@@ -770,6 +783,8 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
           edit={isEditing}
           detail={nodeDetail!}
           updateDetail={updateDetail}
+          autoSave={autoSave}
+          onAutoSaveChange={handleToggleAutoSave}
           handleSave={async () => {
             if (editorRef || isRawHtml) {
               let content = nodeDetail?.content || '';
@@ -777,6 +792,15 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
                 content = editorRef.getContent();
                 updateDetail({
                   content: content,
+                });
+              }
+              if (!autoSaveRef.current) {
+                await putApiV1NodeDetail({
+                  id: defaultDetail.id!,
+                  kb_id: defaultDetail.kb_id!,
+                  nav_id: defaultDetail.nav_id || '',
+                  name: title,
+                  summary,
                 });
               }
               await onSave(content);

@@ -11,10 +11,12 @@ import { Ellipsis, message } from '@ctzhian/ui';
 import {
   Box,
   Button,
+  FormControlLabel,
   IconButton,
   Skeleton,
   Stack,
   styled,
+  Switch,
   Tooltip,
   useTheme,
 } from '@mui/material';
@@ -38,6 +40,8 @@ interface HeaderProps {
   updateDetail: (detail: V1NodeDetailResp) => void;
   handleSave: () => void;
   handleExport: (type: string) => void;
+  autoSave?: boolean;
+  onAutoSaveChange?: (enabled: boolean) => void;
   extraActions?: React.ReactNode;
 }
 
@@ -47,6 +51,8 @@ const Header = ({
   updateDetail,
   handleSave,
   handleExport,
+  autoSave = true,
+  onAutoSaveChange,
   extraActions,
 }: HeaderProps) => {
   const { t } = useTranslation();
@@ -278,6 +284,26 @@ const Header = ({
               dayjs(nodeDetail.updated_at).format('YYYY-MM-DD HH:mm:ss')
             ) : (
               <Skeleton variant='text' width={100} height={24} />
+            )}
+            {onAutoSaveChange && (
+              <FormControlLabel
+                sx={{
+                  ml: 1,
+                  mr: 0,
+                  '& .MuiFormControlLabel-label': {
+                    fontSize: 12,
+                    color: 'text.tertiary',
+                  },
+                }}
+                control={
+                  <Switch
+                    size='small'
+                    checked={autoSave}
+                    onChange={e => onAutoSaveChange(e.target.checked)}
+                  />
+                }
+                label={t('editor.autoSave')}
+              />
             )}
           </Stack>
         </Stack>

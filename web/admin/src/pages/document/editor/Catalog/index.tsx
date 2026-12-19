@@ -30,6 +30,7 @@ import {
   IconXiajiantou,
   IconXiala,
 } from '@panda-wiki/icons';
+import { NodeIcon } from '@panda-wiki/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -351,7 +352,7 @@ const Catalog = ({
             </Box>
           )}
           {item.emoji ? (
-            <Box sx={{ fontSize: 14, flexShrink: 0 }}>{item.emoji}</Box>
+            <NodeIcon value={item.emoji} size={14} />
           ) : item.type === 1 ? (
             <IconWenjianjia
               sx={{ color: '#2f80f7', flexShrink: 0, fontSize: 14 }}

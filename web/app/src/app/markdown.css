@@ -778,6 +778,7 @@
 .markdown-body table td {
   padding: 6px 13px;
   border: 1px solid var(--color-border-default);
+  color: var(--color-fg-default);
 }
 
 .markdown-body table thead tr {
@@ -791,6 +792,28 @@
 
 .markdown-body table tr:nth-child(2n) {
   background-color: var(--color-canvas-subtle);
+}
+
+/* 暗色模式下覆盖富文本粘贴残留的浅色表格背景与深色文字，确保清晰可读 */
+.md-dark .markdown-body table tr,
+.markdown-body.md-dark table tr {
+  background-color: var(--color-canvas-default) !important;
+}
+
+.md-dark .markdown-body table tr:nth-child(2n),
+.markdown-body.md-dark table tr:nth-child(2n),
+.md-dark .markdown-body table thead tr,
+.markdown-body.md-dark table thead tr {
+  background-color: var(--color-canvas-subtle) !important;
+}
+
+.md-dark .markdown-body table th,
+.md-dark .markdown-body table td,
+.markdown-body.md-dark table th,
+.markdown-body.md-dark table td {
+  background-color: transparent !important;
+  color: var(--color-fg-default) !important;
+  border-color: var(--color-border-default) !important;
 }
 
 .markdown-body table img {

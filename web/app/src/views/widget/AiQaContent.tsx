@@ -921,8 +921,7 @@ const AiQaContent: React.FC<{
                               sx={{ cursor: 'pointer' }}
                               onClick={() => {
                                 if (item.score === 0) {
-                                  setConversationItem(item);
-                                  setOpen(true);
+                                  handleScore(item.message_id, -1);
                                 }
                               }}
                             />
@@ -930,6 +929,10 @@ const AiQaContent: React.FC<{
                           {item.score === -1 && (
                             <IconADiancaiWeixuanzhong2
                               sx={{ cursor: 'pointer' }}
+                              onClick={() => {
+                                setConversationItem(item);
+                                setOpen(true);
+                              }}
                             />
                           )}
                         </>

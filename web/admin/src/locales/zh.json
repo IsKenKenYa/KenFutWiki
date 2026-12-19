@@ -1044,8 +1044,17 @@
     "notPublished": "文档未发布",
     "rename": "重命名",
     "saved": "已保存",
+    "autoSave": "自动保存",
     "translationCreated": "译本创建成功",
     "viewOnSite": "在前台查看"
+  },
+  "iconPicker": {
+    "openIcons": "开源图标库",
+    "emoji": "Emoji 表情",
+    "clear": "清除",
+    "searchPlaceholder": "搜索开源图标（如 folder、book、code、rocket）",
+    "searchFailed": "在线检索失败，可先从内置精选图标选择",
+    "empty": "未找到匹配的图标"
   },
   "history": {
     "editedBy": "{{name}} 编辑",

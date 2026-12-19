@@ -1044,8 +1044,17 @@
     "notPublished": "The document is not published yet",
     "rename": "Rename",
     "saved": "Saved",
+    "autoSave": "Auto-save",
     "translationCreated": "Translation created",
     "viewOnSite": "View on site"
+  },
+  "iconPicker": {
+    "openIcons": "Icon Libraries",
+    "emoji": "Emoji",
+    "clear": "Clear",
+    "searchPlaceholder": "Search open-source icons (e.g. folder, book, code)",
+    "searchFailed": "Online search unavailable; pick from curated icons",
+    "empty": "No matching icons found"
   },
   "history": {
     "editedBy": "Edited by {{name}}",

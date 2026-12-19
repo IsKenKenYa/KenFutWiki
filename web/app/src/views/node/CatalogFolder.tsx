@@ -1,5 +1,6 @@
 import { ITreeItem } from '@/assets/type';
 import { IconXiajiantou, IconWenjianjia, IconWenjian } from '@panda-wiki/icons';
+import { NodeIcon } from '@panda-wiki/ui';
 import { useStore } from '@/provider';
 import { useLocaleBasePath } from '@/hooks';
 import { addOpacityToColor } from '@/utils';
@@ -56,7 +57,7 @@ const CatalogFolder = ({ item, depth = 1 }: CatalogFolderProps) => {
               <Box sx={{ pl: depth * 2, pr: 1 }}>
                 <Stack direction='row' alignItems='center' gap={1}>
                   {item.emoji ? (
-                    <Box sx={{ flexShrink: 0, fontSize: 14 }}>{item.emoji}</Box>
+                    <NodeIcon value={item.emoji} size={14} />
                   ) : (
                     <IconWenjian sx={{ flexShrink: 0, fontSize: 12 }} />
                   )}
@@ -86,7 +87,7 @@ const CatalogFolder = ({ item, depth = 1 }: CatalogFolderProps) => {
                 sx={{ flex: 1, minWidth: 0 }}
               >
                 {item.emoji ? (
-                  <Box sx={{ flexShrink: 0, fontSize: 12 }}>{item.emoji}</Box>
+                  <NodeIcon value={item.emoji} size={14} />
                 ) : item.type === 1 ? (
                   <IconWenjianjia sx={{ flexShrink: 0, fontSize: 12 }} />
                 ) : (

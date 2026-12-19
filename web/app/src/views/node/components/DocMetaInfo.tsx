@@ -10,6 +10,7 @@ import { useBasePath, useLocaleBasePath } from '@/hooks';
 import { getImagePath } from '@/utils/getImagePath';
 import type { ContentDistinction, DocStyle } from '@/assets/type';
 import { IconFuzhi, IconWenjian, IconWenjianjia } from '@panda-wiki/icons';
+import { NodeIcon } from '@panda-wiki/ui';
 
 interface DocMetaInfoProps {
   info: V1ShareNodeDetailResp;
@@ -64,7 +65,7 @@ const DocMetaInfo = ({
         }}
       >
         {info?.meta?.emoji ? (
-          <Box sx={{ flexShrink: 0 }}>{info?.meta?.emoji}</Box>
+          <NodeIcon value={info.meta.emoji} size={28} sx={{ mt: 0.5 }} />
         ) : showDefaultFileIcon ? (
           info?.type === 1 ? (
             <IconWenjianjia sx={{ flexShrink: 0, mt: 0.5 }} />

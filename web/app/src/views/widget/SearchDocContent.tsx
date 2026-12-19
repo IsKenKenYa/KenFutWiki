@@ -25,6 +25,7 @@ import {
   IconMianbaoxie,
   IconWenjian,
 } from '@panda-wiki/icons';
+import { NodeIcon } from '@panda-wiki/ui';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import React, { useState } from 'react';
@@ -389,7 +390,12 @@ const SearchDocContent: React.FC<SearchDocContentProps> = ({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {result.emoji || <IconWenjian />} {result.name}
+                    {result.emoji ? (
+                      <NodeIcon value={result.emoji} size={14} />
+                    ) : (
+                      <IconWenjian />
+                    )}{' '}
+                    {result.name}
                   </Typography>
 
                   {/* 描述 */}
