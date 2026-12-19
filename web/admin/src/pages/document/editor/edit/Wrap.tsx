@@ -297,7 +297,9 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
       }
       const currentSummary = summary;
       const currentEmoji = nodeDetail?.meta?.emoji || '';
+      const currentTitle = title || '';
       const hasChanges =
+        currentTitle !== initialStateRef.current.title ||
         value !== initialStateRef.current.content ||
         currentSummary !== initialStateRef.current.summary ||
         currentEmoji !== initialStateRef.current.emoji;
@@ -306,10 +308,12 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     }
   }, [
     editorRef,
+    title,
     summary,
     nodeDetail?.meta?.emoji,
     nodeDetail?.content,
     isMarkdown,
+    isRawHtml,
   ]);
 
   const handleAiGenerate = useCallback(() => {
@@ -630,10 +634,17 @@ const Wrap = ({ detail: defaultDetail }: WrapProps) => {
     );
   };
 
-  // 当summary变化时检查是否有编辑
+  useEffect(() => {
+    return () => {
+      debouncedUpdateTitle.cancel();
+      debouncedUpdateSummary.cancel();
+    };
+  }, [debouncedUpdateTitle, debouncedUpdateSummary, defaultDetail.id]);
+
+  // 当summary或title变化时检查是否有编辑
   useEffect(() => {
     checkIfEdited();
-  }, [summary]);
+  }, [title, summary, checkIfEdited]);
 
   useEffect(() => {
     setTitle(defaultDetail?.name || '');

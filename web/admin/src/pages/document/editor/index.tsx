@@ -118,6 +118,7 @@ const DocEditor = () => {
       message.success(t('common.saveSuccess'));
     } catch (error) {
       console.error(error);
+      throw error;
     }
   };
 

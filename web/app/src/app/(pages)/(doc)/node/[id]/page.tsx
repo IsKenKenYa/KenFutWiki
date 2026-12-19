@@ -112,22 +112,48 @@ export default async function DocPage({ params, searchParams }: PageProps) {
       ),
     );
   }
+  const jsonLd =
+    content && node?.type === 2
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'TechArticle',
+          headline: content.title,
+          description: content.summary || undefined,
+          datePublished: content.display_date || content.created_at,
+          dateModified: content.updated_at,
+          inLanguage: content.lang || locale,
+          author: content.author_name
+            ? { '@type': 'Person', name: content.author_name }
+            : undefined,
+        }
+      : null;
+
   return (
-    <Doc
-      key={id}
-      node={node}
-      error={
-        !content && legacy.status === 'rejected' ? legacy.reason : undefined
-      }
-      publishedContent={content}
-      pageTargets={
-        pageTargets.status === 'fulfilled' ? pageTargets.value.items : []
-      }
-      publicationError={
-        node?.type === 2 && publication.status === 'rejected'
-          ? t('contentUnavailable')
-          : undefined
-      }
-    />
+    <>
+      {jsonLd && (
+        <script
+          type='application/ld+json'
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+          }}
+        />
+      )}
+      <Doc
+        key={id}
+        node={node}
+        error={
+          !content && legacy.status === 'rejected' ? legacy.reason : undefined
+        }
+        publishedContent={content}
+        pageTargets={
+          pageTargets.status === 'fulfilled' ? pageTargets.value.items : []
+        }
+        publicationError={
+          node?.type === 2 && publication.status === 'rejected'
+            ? t('contentUnavailable')
+            : undefined
+        }
+      />
+    </>
   );
 }

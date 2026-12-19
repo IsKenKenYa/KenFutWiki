@@ -167,20 +167,32 @@ export default function RawHtmlArticleFrame({
     // 内联样式（含 all:initial）会覆盖作者声明的行高、字体与内边距，导致测高偏小
     const wrapper = document.createElement('div');
 
-    parsed.head.querySelectorAll('link[rel="stylesheet"]').forEach(linkNode => {
-      shadow.appendChild(document.importNode(linkNode, true));
-    });
+    // 离线测高容器仅用于计算布局高度，剥离外部/同源资源拉取，避免以宿主源携带 Cookie 或 Referer 发起请求；
+    // 真实样式与图片由无 allow-same-origin 且带 no-referrer 的沙箱 iframe 独立加载渲染。
     parsed.head.querySelectorAll('style').forEach(styleNode => {
       const cloned = document.createElement('style');
+      const strippedCss = (styleNode.textContent || '')
+        .replace(/@import\s+[^;]+;/gi, '')
+        .replace(/url\(\s*(['"]?)(?!data:)[^)]+\1\s*\)/gi, 'none');
       // 将 html/body/:root 选择器映射到测量根容器，保持与 iframe 内一致的计算样式、
       // 盒模型与自定义属性
-      cloned.textContent = (styleNode.textContent || '').replace(
+      cloned.textContent = strippedCss.replace(
         /(^|[,}\s])(html|body|:root)(?=[\s,{.:#[])/gi,
         '$1:host > div',
       );
       shadow.appendChild(cloned);
     });
     if (parsed.body) {
+      parsed.body
+        .querySelectorAll('img, source, video, audio')
+        .forEach(mediaEl => {
+          for (const attr of ['src', 'srcset', 'poster']) {
+            const val = mediaEl.getAttribute(attr);
+            if (val && !val.trim().toLowerCase().startsWith('data:')) {
+              mediaEl.removeAttribute(attr);
+            }
+          }
+        });
       Array.from(parsed.body.childNodes).forEach(node => {
         wrapper.appendChild(document.importNode(node, true));
       });
