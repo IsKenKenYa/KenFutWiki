@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/chaitin/panda-wiki/consts"
@@ -36,7 +37,14 @@ func (r *SystemSettingRepo) GetSystemSetting(ctx context.Context, key consts.Sys
 }
 
 func (r *SystemSettingRepo) UpdateSystemSetting(ctx context.Context, key, value string) error {
-	return r.db.WithContext(ctx).Model(&domain.SystemSetting{}).Where("key = ?", key).Update("value", value).Error
+	result := r.db.WithContext(ctx).Model(&domain.SystemSetting{}).Where("key = ?", key).Update("value", value)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 // GetStorageSetting 读取全局存储配置；未配置时返回 gorm.ErrRecordNotFound
