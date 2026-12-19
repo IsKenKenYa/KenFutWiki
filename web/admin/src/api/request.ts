@@ -59,7 +59,7 @@ const request = <T>(options: AxiosRequestConfig): Promise<T> => {
     },
   );
 
-  return service(options);
+  return service.request(options) as Promise<T>;
 };
 
 export default request;
