@@ -1601,16 +1601,26 @@ func (r *NodeRepository) UpdatePermissionsByNavID(
 			return nil
 		}
 
+		updatedIDs := make([]string, 0, len(nodeIDs))
 		for i := 0; i < len(nodeIDs); i += nodeBatchSize {
 			end := i + nodeBatchSize
 			if end > len(nodeIDs) {
 				end = len(nodeIDs)
 			}
-			if err := tx.Model(&domain.Node{}).
+			var batchUpdated []domain.Node
+			if err := tx.Model(&batchUpdated).
+				Clauses(clause.Returning{Columns: []clause.Column{{Name: "id"}}}).
 				Where("id IN (?) AND kb_id = ? AND nav_id = ?", nodeIDs[i:end], kbID, navID).
 				Update("permissions", permissions).Error; err != nil {
 				return err
 			}
+			for _, node := range batchUpdated {
+				updatedIDs = append(updatedIDs, node.ID)
+			}
+		}
+		nodeIDs = updatedIDs
+		if len(nodeIDs) == 0 {
+			return nil
 		}
 
 		for perm, groupIDs := range normalizedGroups {

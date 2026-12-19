@@ -200,12 +200,21 @@ func (h *NavHandler) NavUpdate(c echo.Context) error {
 func (h *NavHandler) NavPermissionEdit(c echo.Context) error {
 	ctx := c.Request().Context()
 
+	// 先读取与鉴权中间件同源的 kb_id，避免 JSON 字段大小写歧义导致鉴权与写入目标不一致
+	authKBID, err := middleware.GetKbID(c)
+	if err != nil {
+		return h.NewResponseWithError(c, "invalid request", err)
+	}
+
 	var req v1.NavPermissionEditReq
 	if err := c.Bind(&req); err != nil {
 		return h.NewResponseWithError(c, "invalid request", err)
 	}
 	if err := c.Validate(req); err != nil {
 		return h.NewResponseWithError(c, "validate request params failed", err)
+	}
+	if authKBID == "" || authKBID != req.KbId {
+		return h.NewResponseWithErrCode(c, domain.ErrCodePermissionDenied)
 	}
 
 	resp, err := h.usecase.UpdatePermissions(ctx, &req, consts.GetLicenseEdition(c))

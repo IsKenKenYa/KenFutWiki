@@ -42,12 +42,8 @@ func TestNavPermissionEditHTTPValidationAndEditionGate(t *testing.T) {
 		usecase:     &usecase.NavUsecase{},
 	}
 
-	send := func(payload any, edition consts.LicenseEdition) domain.PWResponse {
+	sendRaw := func(raw []byte, edition consts.LicenseEdition) domain.PWResponse {
 		t.Helper()
-		raw, err := json.Marshal(payload)
-		if err != nil {
-			t.Fatalf("marshal payload: %v", err)
-		}
 		req := httptest.NewRequest(http.MethodPut, "/api/v1/nav/permission", bytes.NewReader(raw))
 		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 		rec := httptest.NewRecorder()
@@ -64,6 +60,15 @@ func TestNavPermissionEditHTTPValidationAndEditionGate(t *testing.T) {
 			t.Fatalf("decode response: %v", err)
 		}
 		return resp
+	}
+
+	send := func(payload any, edition consts.LicenseEdition) domain.PWResponse {
+		t.Helper()
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatalf("marshal payload: %v", err)
+		}
+		return sendRaw(raw, edition)
 	}
 
 	if resp := send(navV1.NavPermissionEditReq{NavId: "nav-1"}, consts.LicenseEditionEnterprise); resp.Success {
@@ -93,5 +98,15 @@ func TestNavPermissionEditHTTPValidationAndEditionGate(t *testing.T) {
 	}, consts.LicenseEditionFree)
 	if resp.Success || resp.Message != domain.ErrCodePermissionDenied.Message {
 		t.Fatalf("expected permission denied response, got %#v", resp)
+	}
+
+	// JSON 字段名大小写变体导致鉴权目标与绑定目标不一致时应拒绝
+	ambiguousRaw := []byte(`{"kb_id":"kb-allowed","KB_ID":"kb-other","nav_id":"nav-1","permissions":{"answerable":"open","visitable":"open","visible":"open"}}`)
+	if resp := sendRaw(ambiguousRaw, consts.LicenseEditionEnterprise); resp.Success || resp.Message != domain.ErrCodePermissionDenied.Message {
+		t.Fatalf("expected permission denied for ambiguous kb_id, got %#v", resp)
+	}
+	upperOnlyRaw := []byte(`{"KB_ID":"kb-other","nav_id":"nav-1","permissions":{"answerable":"open","visitable":"open","visible":"open"}}`)
+	if resp := sendRaw(upperOnlyRaw, consts.LicenseEditionEnterprise); resp.Success || resp.Message != domain.ErrCodePermissionDenied.Message {
+		t.Fatalf("expected permission denied for non-canonical KB_ID, got %#v", resp)
 	}
 }
